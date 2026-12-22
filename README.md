@@ -67,6 +67,7 @@ Roles are `admin` and `teacher`. Only administrators can create, update, and del
 
 Student list supports `?search=`. Attendance and report endpoints accept optional `date`, `from`, `to`, `status`, and `student_id` filters as applicable. Dates use `YYYY-MM-DD`; attendance status values are `Present`, `Absent`, and `Late`. The attendance percentage treats both `Present` and `Late` as attending and is computed against total enrolled students. Unrecorded students are reported separately.
 
+
 Database access uses parameterized SQL. Attendance has a unique constraint per student and date; duplicate records return HTTP 409. Student deletion is restricted when attendance history exists.
 
 ## Tests
