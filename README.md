@@ -18,7 +18,7 @@ npm install
 Create a PostgreSQL database named `attendance_tracker`, then apply the schema:
 
 ```sh
-psql -U postgres -d attendance_tracker -f database/schema.sql
+npm run db:migrate
 ```
 
 Copy `.env.example` to `.env` and set the database values and a random `JWT_SECRET` of at least 32 characters. Keep `.env` out of source control. For production database TLS, configure PostgreSQL and set `DB_SSL=true`.
@@ -38,7 +38,7 @@ npm run dev
 npm start
 ```
 
-The API listens on port `5000` by default. Configure `CORS_ORIGINS` as a comma-separated list of trusted frontend origins.
+The API listens on port `5000` by default. Open [http://localhost:5000](http://localhost:5000) in a browser for a simple connection status page; [http://localhost:5000/api/health](http://localhost:5000/api/health) returns the health status as JSON. Configure `CORS_ORIGINS` as a comma-separated list of trusted frontend origins.
 
 ## Authentication
 
