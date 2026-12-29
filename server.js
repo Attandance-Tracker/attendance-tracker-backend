@@ -2,12 +2,27 @@ require('dotenv').config();
 
 const app = require('./src/app');
 const pool = require('./src/config/database');
+const faceCrypto = require('./src/services/faceCrypto');
 
 const port = Number(process.env.PORT) || 5000;
 
 async function start() {
   try {
+    const encryptionEnabled = faceCrypto.validateFaceEncryptionKey();
+    console.info(`[FACE] FaceRes encryption at rest: ${encryptionEnabled ? 'enabled' : 'disabled (set FACE_ENCRYPTION_KEY to enable)'}`);
     await pool.query('SELECT 1');
+    const hasEncryptionColumn = await pool.query(
+      `SELECT EXISTS (
+         SELECT 1 FROM information_schema.columns
+         WHERE table_schema=current_schema() AND table_name='face_credentials' AND column_name='embedding_enc'
+       ) AS present`
+    );
+    if (hasEncryptionColumn.rows[0]?.present) {
+      const encryptedRows = await pool.query('SELECT EXISTS (SELECT 1 FROM face_credentials WHERE embedding_enc IS NOT NULL) AS present');
+      if (encryptedRows.rows[0]?.present && !encryptionEnabled) {
+        throw new Error('Encrypted face records exist; set the original FACE_ENCRYPTION_KEY before starting the API.');
+      }
+    }
     const server = app.listen(port, () => {
       console.log(`Attendance Tracker API listening on port ${port}`);
       console.log(`Open http://localhost:${port} to check the connection.`);
@@ -35,7 +50,7 @@ async function start() {
     process.once('SIGINT', shutdown);
     process.once('SIGTERM', shutdown);
   } catch (error) {
-    console.error('Unable to connect to PostgreSQL:', error.message);
+    console.error('Unable to start the API:', error.message);
     process.exitCode = 1;
     await pool.end();
   }

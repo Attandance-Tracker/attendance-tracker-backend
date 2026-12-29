@@ -1,0 +1,9 @@
+$kind: http-request
+name: /api/reports
+url: http://localhost:5000/api/reports
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_11a5}}"
+order: 1000

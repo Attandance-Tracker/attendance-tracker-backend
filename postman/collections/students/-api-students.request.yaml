@@ -1,0 +1,5 @@
+$kind: http-request
+name: /api/students
+url: http://localhost:5000/api/students
+method: POST
+order: 1000

@@ -1,0 +1,782 @@
+{
+  "generated_at": "2026-12-29T04:17:17.775Z",
+  "database": "attendance_tracker_test",
+  "total": 11,
+  "passed": 11,
+  "failed": 0,
+  "api_calls": 115,
+  "slow_calls": 1,
+  "untested_routes": 0,
+  "route_count": 91,
+  "tests": [
+    {
+      "area": "face",
+      "test": "face: admin can load the student roster and filter it by student ID",
+      "result": "PASS",
+      "status": "ok",
+      "ms": 1663
+    },
+    {
+      "area": "face",
+      "test": "face: requires consent, validates 1024 finite arrays, and hides enrolled embeddings",
+      "result": "PASS",
+      "status": "ok",
+      "ms": 1223
+    },
+    {
+      "area": "face",
+      "test": "face: stores only a consented small display photo, serves it after a fresh read, and removes it independently",
+      "result": "PASS",
+      "status": "ok",
+      "ms": 606
+    },
+    {
+      "area": "face",
+      "test": "face: exact and similar embeddings check in, repeats are idempotent, and unrelated input saves nothing",
+      "result": "PASS",
+      "status": "ok",
+      "ms": 1761
+    },
+    {
+      "area": "face",
+      "test": "face: class with no Human enrollment returns NO_ENROLLED_FACES and saves no attendance",
+      "result": "PASS",
+      "status": "ok",
+      "ms": 240
+    },
+    {
+      "area": "face",
+      "test": "face: teacher enrolls one class photo and kiosk check-in saves the matched student",
+      "result": "PASS",
+      "status": "ok",
+      "ms": 286
+    },
+    {
+      "area": "face",
+      "test": "face: margin is ignored with one candidate and rejects an ambiguous two-candidate match",
+      "result": "PASS",
+      "status": "ok",
+      "ms": 527
+    },
+    {
+      "area": "face",
+      "test": "face: late check-in uses the session/database time and rejects a student outside the class",
+      "result": "PASS",
+      "status": "ok",
+      "ms": 487
+    },
+    {
+      "area": "face",
+      "test": "face: calibration returns same/different scores and never returns test embeddings",
+      "result": "PASS",
+      "status": "ok",
+      "ms": 205
+    },
+    {
+      "area": "face",
+      "test": "face: manual confirm stores its method and audit event",
+      "result": "PASS",
+      "status": "ok",
+      "ms": 254
+    },
+    {
+      "area": "face",
+      "test": "face: AES-256-GCM round-trip preserves embeddings without exposing the key",
+      "result": "PASS",
+      "status": "ok",
+      "ms": 21
+    }
+  ],
+  "calls": [
+    {
+      "method": "POST",
+      "route": "/auth/login",
+      "status": 200,
+      "ms": 1323
+    },
+    {
+      "method": "GET",
+      "route": "/classes",
+      "status": 200,
+      "ms": 250
+    },
+    {
+      "method": "GET",
+      "route": "/students",
+      "status": 200,
+      "ms": 36
+    },
+    {
+      "method": "GET",
+      "route": "/face/roster",
+      "status": 200,
+      "ms": 30
+    },
+    {
+      "method": "POST",
+      "route": "/auth/login",
+      "status": 200,
+      "ms": 851
+    },
+    {
+      "method": "GET",
+      "route": "/classes",
+      "status": 200,
+      "ms": 21
+    },
+    {
+      "method": "GET",
+      "route": "/students",
+      "status": 200,
+      "ms": 21
+    },
+    {
+      "method": "DELETE",
+      "route": "/face/114",
+      "status": 200,
+      "ms": 31
+    },
+    {
+      "method": "POST",
+      "route": "/face/register",
+      "status": 400,
+      "ms": 47
+    },
+    {
+      "method": "POST",
+      "route": "/face/register",
+      "status": 400,
+      "ms": 39
+    },
+    {
+      "method": "POST",
+      "route": "/face/register",
+      "status": 400,
+      "ms": 20
+    },
+    {
+      "method": "POST",
+      "route": "/face/register",
+      "status": 400,
+      "ms": 22
+    },
+    {
+      "method": "POST",
+      "route": "/face/register",
+      "status": 201,
+      "ms": 39
+    },
+    {
+      "method": "GET",
+      "route": "/face/status",
+      "status": 200,
+      "ms": 34
+    },
+    {
+      "method": "DELETE",
+      "route": "/face/me",
+      "status": 200,
+      "ms": 27
+    },
+    {
+      "method": "GET",
+      "route": "/classes",
+      "status": 200,
+      "ms": 20
+    },
+    {
+      "method": "GET",
+      "route": "/students",
+      "status": 200,
+      "ms": 21
+    },
+    {
+      "method": "DELETE",
+      "route": "/students/114/photo",
+      "status": 200,
+      "ms": 30
+    },
+    {
+      "method": "POST",
+      "route": "/face/register",
+      "status": 201,
+      "ms": 33
+    },
+    {
+      "method": "GET",
+      "route": "/students/114/photo",
+      "status": 404,
+      "ms": 16
+    },
+    {
+      "method": "POST",
+      "route": "/face/register",
+      "status": 201,
+      "ms": 35
+    },
+    {
+      "method": "GET",
+      "route": "/students/114/photo",
+      "status": 200,
+      "ms": 17
+    },
+    {
+      "method": "GET",
+      "route": "/students/114/photo",
+      "status": 200,
+      "ms": 21
+    },
+    {
+      "method": "GET",
+      "route": "/students/114/photo",
+      "status": 401,
+      "ms": 7
+    },
+    {
+      "method": "GET",
+      "route": "/students/115/photo",
+      "status": 403,
+      "ms": 22
+    },
+    {
+      "method": "GET",
+      "route": "/face/roster",
+      "status": 200,
+      "ms": 23
+    },
+    {
+      "method": "DELETE",
+      "route": "/students/114/photo",
+      "status": 200,
+      "ms": 20
+    },
+    {
+      "method": "GET",
+      "route": "/students/114/photo",
+      "status": 404,
+      "ms": 14
+    },
+    {
+      "method": "GET",
+      "route": "/face/status",
+      "status": 200,
+      "ms": 15
+    },
+    {
+      "method": "POST",
+      "route": "/auth/login",
+      "status": 200,
+      "ms": 851
+    },
+    {
+      "method": "GET",
+      "route": "/classes",
+      "status": 200,
+      "ms": 21
+    },
+    {
+      "method": "GET",
+      "route": "/students",
+      "status": 200,
+      "ms": 28
+    },
+    {
+      "method": "DELETE",
+      "route": "/face/114",
+      "status": 200,
+      "ms": 20
+    },
+    {
+      "method": "POST",
+      "route": "/face/register",
+      "status": 201,
+      "ms": 40
+    },
+    {
+      "method": "POST",
+      "route": "/sessions",
+      "status": 201,
+      "ms": 65
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/410/start",
+      "status": 200,
+      "ms": 52
+    },
+    {
+      "method": "POST",
+      "route": "/attendance/check-in/face",
+      "status": 200,
+      "ms": 89
+    },
+    {
+      "method": "POST",
+      "route": "/attendance/check-in/face",
+      "status": 200,
+      "ms": 38
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/410/close",
+      "status": 200,
+      "ms": 43
+    },
+    {
+      "method": "POST",
+      "route": "/sessions",
+      "status": 201,
+      "ms": 41
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/411/start",
+      "status": 200,
+      "ms": 43
+    },
+    {
+      "method": "POST",
+      "route": "/attendance/check-in/face",
+      "status": 200,
+      "ms": 61
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/411/close",
+      "status": 200,
+      "ms": 51
+    },
+    {
+      "method": "POST",
+      "route": "/sessions",
+      "status": 201,
+      "ms": 41
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/412/start",
+      "status": 200,
+      "ms": 47
+    },
+    {
+      "method": "POST",
+      "route": "/attendance/check-in/face",
+      "status": 422,
+      "ms": 38
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/410/close",
+      "status": 200,
+      "ms": 35
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/411/close",
+      "status": 200,
+      "ms": 25
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/412/close",
+      "status": 200,
+      "ms": 28
+    },
+    {
+      "method": "DELETE",
+      "route": "/face/114",
+      "status": 200,
+      "ms": 21
+    },
+    {
+      "method": "GET",
+      "route": "/classes",
+      "status": 200,
+      "ms": 21
+    },
+    {
+      "method": "GET",
+      "route": "/students",
+      "status": 200,
+      "ms": 19
+    },
+    {
+      "method": "DELETE",
+      "route": "/face/114",
+      "status": 200,
+      "ms": 15
+    },
+    {
+      "method": "POST",
+      "route": "/sessions",
+      "status": 201,
+      "ms": 30
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/413/start",
+      "status": 200,
+      "ms": 35
+    },
+    {
+      "method": "POST",
+      "route": "/attendance/check-in/face",
+      "status": 422,
+      "ms": 23
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/413/close",
+      "status": 200,
+      "ms": 40
+    },
+    {
+      "method": "DELETE",
+      "route": "/face/114",
+      "status": 200,
+      "ms": 23
+    },
+    {
+      "method": "GET",
+      "route": "/classes",
+      "status": 200,
+      "ms": 22
+    },
+    {
+      "method": "GET",
+      "route": "/students",
+      "status": 200,
+      "ms": 19
+    },
+    {
+      "method": "DELETE",
+      "route": "/face/114",
+      "status": 200,
+      "ms": 14
+    },
+    {
+      "method": "POST",
+      "route": "/sessions",
+      "status": 201,
+      "ms": 43
+    },
+    {
+      "method": "POST",
+      "route": "/face/register",
+      "status": 201,
+      "ms": 27
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/414/start",
+      "status": 200,
+      "ms": 28
+    },
+    {
+      "method": "POST",
+      "route": "/attendance/check-in/face",
+      "status": 200,
+      "ms": 45
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/414/close",
+      "status": 200,
+      "ms": 38
+    },
+    {
+      "method": "DELETE",
+      "route": "/face/114",
+      "status": 200,
+      "ms": 17
+    },
+    {
+      "method": "GET",
+      "route": "/classes",
+      "status": 200,
+      "ms": 20
+    },
+    {
+      "method": "GET",
+      "route": "/students",
+      "status": 200,
+      "ms": 18
+    },
+    {
+      "method": "DELETE",
+      "route": "/face/114",
+      "status": 200,
+      "ms": 11
+    },
+    {
+      "method": "DELETE",
+      "route": "/face/116",
+      "status": 200,
+      "ms": 15
+    },
+    {
+      "method": "POST",
+      "route": "/face/register",
+      "status": 201,
+      "ms": 21
+    },
+    {
+      "method": "POST",
+      "route": "/sessions",
+      "status": 201,
+      "ms": 34
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/415/start",
+      "status": 200,
+      "ms": 36
+    },
+    {
+      "method": "POST",
+      "route": "/attendance/check-in/face",
+      "status": 200,
+      "ms": 46
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/415/close",
+      "status": 200,
+      "ms": 34
+    },
+    {
+      "method": "POST",
+      "route": "/face/register",
+      "status": 201,
+      "ms": 23
+    },
+    {
+      "method": "POST",
+      "route": "/sessions",
+      "status": 201,
+      "ms": 37
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/416/start",
+      "status": 200,
+      "ms": 37
+    },
+    {
+      "method": "POST",
+      "route": "/attendance/check-in/face",
+      "status": 422,
+      "ms": 28
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/415/close",
+      "status": 200,
+      "ms": 28
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/416/close",
+      "status": 200,
+      "ms": 37
+    },
+    {
+      "method": "DELETE",
+      "route": "/face/114",
+      "status": 200,
+      "ms": 19
+    },
+    {
+      "method": "DELETE",
+      "route": "/face/116",
+      "status": 200,
+      "ms": 20
+    },
+    {
+      "method": "GET",
+      "route": "/classes",
+      "status": 200,
+      "ms": 18
+    },
+    {
+      "method": "GET",
+      "route": "/students",
+      "status": 200,
+      "ms": 17
+    },
+    {
+      "method": "DELETE",
+      "route": "/face/114",
+      "status": 200,
+      "ms": 16
+    },
+    {
+      "method": "POST",
+      "route": "/face/register",
+      "status": 201,
+      "ms": 29
+    },
+    {
+      "method": "POST",
+      "route": "/sessions",
+      "status": 201,
+      "ms": 30
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/417/start",
+      "status": 200,
+      "ms": 30
+    },
+    {
+      "method": "POST",
+      "route": "/attendance/check-in/face",
+      "status": 200,
+      "ms": 48
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/417/close",
+      "status": 200,
+      "ms": 39
+    },
+    {
+      "method": "POST",
+      "route": "/classes",
+      "status": 201,
+      "ms": 28
+    },
+    {
+      "method": "POST",
+      "route": "/sessions",
+      "status": 201,
+      "ms": 34
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/418/start",
+      "status": 200,
+      "ms": 32
+    },
+    {
+      "method": "POST",
+      "route": "/attendance/check-in/face",
+      "status": 403,
+      "ms": 19
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/417/close",
+      "status": 200,
+      "ms": 33
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/418/close",
+      "status": 200,
+      "ms": 40
+    },
+    {
+      "method": "DELETE",
+      "route": "/face/114",
+      "status": 200,
+      "ms": 20
+    },
+    {
+      "method": "GET",
+      "route": "/classes",
+      "status": 200,
+      "ms": 17
+    },
+    {
+      "method": "GET",
+      "route": "/students",
+      "status": 200,
+      "ms": 22
+    },
+    {
+      "method": "DELETE",
+      "route": "/face/114",
+      "status": 200,
+      "ms": 14
+    },
+    {
+      "method": "DELETE",
+      "route": "/face/117",
+      "status": 200,
+      "ms": 13
+    },
+    {
+      "method": "POST",
+      "route": "/face/register",
+      "status": 201,
+      "ms": 23
+    },
+    {
+      "method": "POST",
+      "route": "/face/register",
+      "status": 201,
+      "ms": 24
+    },
+    {
+      "method": "POST",
+      "route": "/face/calibrate",
+      "status": 200,
+      "ms": 24
+    },
+    {
+      "method": "DELETE",
+      "route": "/face/114",
+      "status": 200,
+      "ms": 18
+    },
+    {
+      "method": "DELETE",
+      "route": "/face/117",
+      "status": 200,
+      "ms": 14
+    },
+    {
+      "method": "GET",
+      "route": "/classes",
+      "status": 200,
+      "ms": 18
+    },
+    {
+      "method": "GET",
+      "route": "/students",
+      "status": 200,
+      "ms": 23
+    },
+    {
+      "method": "POST",
+      "route": "/sessions",
+      "status": 201,
+      "ms": 31
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/419/start",
+      "status": 200,
+      "ms": 31
+    },
+    {
+      "method": "POST",
+      "route": "/attendance/check-in/face/manual-confirm",
+      "status": 200,
+      "ms": 43
+    },
+    {
+      "method": "POST",
+      "route": "/attendance/check-in/face/manual-confirm",
+      "status": 200,
+      "ms": 33
+    },
+    {
+      "method": "POST",
+      "route": "/sessions/419/close",
+      "status": 200,
+      "ms": 42
+    }
+  ]
+}

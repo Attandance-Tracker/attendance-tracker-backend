@@ -1,0 +1,5 @@
+$kind: http-request
+name: /api/reports/export
+url: http://localhost:5000/api/reports/export
+method: GET
+order: 3000

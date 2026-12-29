@@ -20,16 +20,21 @@ async function authenticate(req, res, next) {
   try {
     const payload = jwt.verify(token, secret, {
       issuer: 'attendance-tracker-api',
-      audience: 'attendance-tracker-client'
+      audience: 'attendance-tracker-client',
+      algorithms: ['HS256']
     });
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-    const revoked = await pool.query(
+    const [revoked, account] = await Promise.all([
+      pool.query(
       'SELECT 1 FROM revoked_tokens WHERE token_hash = $1 AND expires_at > NOW()',
       [tokenHash]
-    );
-    if (revoked.rowCount > 0) return unauthorized(res);
+      ),
+      pool.query('SELECT role, is_active, token_version FROM users WHERE id = $1', [Number(payload.sub)])
+    ]);
+    if (revoked.rowCount > 0 || !account.rows[0]?.is_active
+      || Number(payload.ver || 0) !== Number(account.rows[0]?.token_version || 0)) return unauthorized(res);
 
-    req.user = { id: Number(payload.sub), role: payload.role };
+    req.user = { id: Number(payload.sub), role: account.rows[0].role };
     req.token = token;
     return next();
   } catch (error) {
