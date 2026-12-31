@@ -1,34 +1,72 @@
 const pool = require('../config/database');
 
-async function listStudents(search) {
-  const term = search ? `%${search}%` : null;
+async function listStudents({ search, classId, membership, isActive, page = 1, limit = 100, userId, teacherId } = {}) {
+  const conditions = [];
+  const values = [];
+  if (search) {
+    values.push(`%${search}%`);
+    conditions.push(`(s.student_id ILIKE $${values.length} OR s.full_name ILIKE $${values.length} OR COALESCE(s.email, '') ILIKE $${values.length})`);
+  }
+  if (userId) {
+    values.push(userId);
+    conditions.push(`s.user_id = $${values.length}`);
+  }
+  if (teacherId) {
+    values.push(teacherId);
+    conditions.push(`EXISTS (SELECT 1 FROM class_enrollments e JOIN classes c ON c.id=e.class_id WHERE e.student_id=s.id AND c.teacher_id=$${values.length} AND c.archived_at IS NULL)`);
+  }
+  if (isActive !== undefined && isActive !== '') {
+    values.push(isActive === true || isActive === 'true');
+    conditions.push(`COALESCE(u.is_active,FALSE)=$${values.length}`);
+  }
+  if (classId) {
+    values.push(classId);
+    conditions.push(membership === 'available'
+      ? `NOT EXISTS (SELECT 1 FROM class_enrollments e WHERE e.class_id=$${values.length} AND e.student_id=s.id)`
+      : `EXISTS (SELECT 1 FROM class_enrollments e WHERE e.class_id=$${values.length} AND e.student_id=s.id)`);
+  }
+  const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+  const count = await pool.query(`SELECT COUNT(*)::int AS total FROM students s LEFT JOIN users u ON u.id=s.user_id ${where}`, values);
+  values.push(limit, (page - 1) * limit);
   const result = await pool.query(
-    `SELECT id, student_id, full_name, gender, email, phone, created_at
-     FROM students
-     WHERE $1::text IS NULL
-        OR student_id ILIKE $1
-        OR full_name ILIKE $1
-        OR COALESCE(email, '') ILIKE $1
-     ORDER BY full_name, id`,
-    [term]
+    `SELECT s.id, s.student_id, s.student_id AS student_code, s.full_name, s.gender, s.email, s.phone, s.created_at,
+            s.photo_consent_at, EXISTS(SELECT 1 FROM student_photos sp WHERE sp.student_id=s.id) AS has_photo,
+            u.is_active,
+            COALESCE((SELECT jsonb_agg(c.name ORDER BY c.name) FROM class_enrollments ce JOIN classes c ON c.id=ce.class_id WHERE ce.student_id=s.id AND c.archived_at IS NULL),'[]'::jsonb) AS class_names,
+            (SELECT COUNT(*)::int FROM class_enrollments ce JOIN classes c ON c.id=ce.class_id WHERE ce.student_id=s.id AND c.archived_at IS NULL) AS class_count
+     FROM students s LEFT JOIN users u ON u.id=s.user_id ${where}
+     ORDER BY s.full_name, s.id LIMIT $${values.length - 1} OFFSET $${values.length}`,
+    values
   );
-  return result.rows;
+  return { items: result.rows, total: count.rows[0].total, page, limit, total_pages: Math.max(1, Math.ceil(count.rows[0].total / limit)) };
 }
 
 async function getStudent(id) {
   const result = await pool.query(
-    `SELECT id, student_id, full_name, gender, email, phone, created_at
-     FROM students WHERE id = $1`,
+    `SELECT s.id, s.student_id, s.student_id AS student_code, s.full_name, s.gender, s.email, s.phone, s.created_at,
+            s.photo_consent_at, EXISTS(SELECT 1 FROM student_photos sp WHERE sp.student_id=s.id) AS has_photo,
+            u.is_active,
+            COALESCE((SELECT jsonb_agg(c.name ORDER BY c.name) FROM class_enrollments ce JOIN classes c ON c.id=ce.class_id WHERE ce.student_id=s.id AND c.archived_at IS NULL),'[]'::jsonb) AS class_names,
+            (SELECT COUNT(*)::int FROM class_enrollments ce JOIN classes c ON c.id=ce.class_id WHERE ce.student_id=s.id AND c.archived_at IS NULL) AS class_count
+     FROM students s LEFT JOIN users u ON u.id=s.user_id WHERE s.id = $1`,
     [id]
   );
   return result.rows[0] || null;
+}
+
+async function teacherCanViewStudent(teacherId, studentId) {
+  const result = await pool.query(
+    `SELECT 1 FROM class_enrollments e JOIN classes c ON c.id=e.class_id
+     WHERE e.student_id=$1 AND c.teacher_id=$2 AND c.archived_at IS NULL LIMIT 1`, [studentId, teacherId]);
+  return result.rowCount > 0;
 }
 
 async function createStudent(student) {
   const result = await pool.query(
     `INSERT INTO students (student_id, full_name, gender, email, phone)
      VALUES ($1, $2, $3, $4, $5)
-     RETURNING id, student_id, full_name, gender, email, phone, created_at`,
+     RETURNING id, student_id, student_id AS student_code, full_name, gender, email, phone, created_at,
+               photo_consent_at, FALSE AS has_photo`,
     [student.student_id, student.full_name, student.gender || null, student.email || null, student.phone || null]
   );
   return result.rows[0];
@@ -48,15 +86,18 @@ async function updateStudent(id, student) {
   const result = await pool.query(
     `UPDATE students SET student_id = $1, full_name = $2, gender = $3, email = $4, phone = $5
      WHERE id = $6
-     RETURNING id, student_id, full_name, gender, email, phone, created_at`,
+     RETURNING id, student_id, student_id AS student_code, full_name, gender, email, phone, created_at,
+               photo_consent_at, EXISTS(SELECT 1 FROM student_photos sp WHERE sp.student_id=students.id) AS has_photo`,
     [updated.student_id, updated.full_name, updated.gender, updated.email, updated.phone, id]
   );
   return result.rows[0];
 }
 
 async function deleteStudent(id) {
+  const account = await pool.query('SELECT user_id FROM students WHERE id=$1', [id]);
+  if (account.rows[0]?.user_id) throw Object.assign(new Error('Unlink or disable the student account before deleting this student'), { status: 409 });
   const result = await pool.query('DELETE FROM students WHERE id = $1 RETURNING id', [id]);
   return result.rowCount > 0;
 }
 
-module.exports = { listStudents, getStudent, createStudent, updateStudent, deleteStudent };
+module.exports = { listStudents, getStudent, teacherCanViewStudent, createStudent, updateStudent, deleteStudent };

@@ -1,0 +1,9 @@
+$kind: http-request
+name: /api/auth/logout
+description: ""
+url: http://localhost:5000/api/auth/logout
+method: POST
+body:
+  type: json
+  content: ""
+order: 3000

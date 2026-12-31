@@ -1,0 +1,5 @@
+$kind: http-request
+name: /api/attendance/1
+url: http://localhost:5000/api/attendance/1
+method: PUT
+order: 4000

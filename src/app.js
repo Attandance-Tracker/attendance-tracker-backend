@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const { notFound, errorHandler } = require('./middleware/errorMiddleware');
+const responseEnvelope = require('./middleware/responseEnvelope');
 const pool = require('./config/database');
 
 const app = express();
@@ -43,7 +44,8 @@ app.use(cors({
     return callback(error);
   }
 }));
-app.use(express.json({ limit: '100kb' }));
+app.use(responseEnvelope);
+app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 
 app.get('/', async (req, res) => {
@@ -65,6 +67,15 @@ app.get('/api/health', async (req, res, next) => {
   }
 });
 app.use('/api/auth', require('./routes/authRoutes'));
+app.use('/api/users', require('./routes/userRoutes'));
+app.use('/api/classes', require('./routes/classRoutes'));
+app.use('/api/enrollments', require('./routes/enrollmentRoutes'));
+app.use('/api/sessions', require('./routes/sessionRoutes'));
+app.use('/api/leave', require('./routes/leaveRoutes'));
+app.use('/api/settings', require('./routes/settingsRoutes'));
+app.use('/api/notifications', require('./routes/notificationRoutes'));
+app.use('/api/audit-logs', require('./routes/auditRoutes'));
+app.use('/api/face', require('./routes/faceRoutes'));
 app.use('/api/students', require('./routes/studentRoutes'));
 app.use('/api/attendance', require('./routes/attendanceRoutes'));
 app.use('/api/dashboard', require('./routes/dashboardRoutes'));

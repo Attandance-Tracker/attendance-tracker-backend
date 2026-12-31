@@ -2,11 +2,23 @@ const studentService = require('../services/studentService');
 const asyncHandler = require('../utils/asyncHandler');
 
 exports.list = asyncHandler(async (req, res) => {
-  const students = await studentService.listStudents(req.query.search);
-  return res.json({ students });
+  const result = await studentService.listStudents({
+    search: req.query.search, classId: req.query.class_id, membership: req.query.membership, isActive: req.query.is_active,
+    page: Number(req.query.page || 1), limit: Number(req.query.limit || 100),
+    userId: req.user.role === 'student' ? req.user.id : null,
+    teacherId: req.user.role === 'teacher' ? req.user.id : null
+  });
+  return res.json({ ...result, students: result.items });
 });
 
 exports.get = asyncHandler(async (req, res) => {
+  if (req.user.role === 'student') {
+    const own = await studentService.listStudents({ userId: req.user.id, limit: 1 });
+    if (Number(own.items[0]?.id) !== Number(req.params.id)) return res.status(403).json({ error: 'You do not have permission to view this student' });
+  }
+  if (req.user.role === 'teacher' && !(await studentService.teacherCanViewStudent(req.user.id, req.params.id))) {
+    return res.status(403).json({ error: 'You do not have permission to view this student' });
+  }
   const student = await studentService.getStudent(req.params.id);
   if (!student) return res.status(404).json({ error: 'Student not found' });
   return res.json({ student });

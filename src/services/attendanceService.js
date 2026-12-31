@@ -13,11 +13,12 @@ async function listAttendance(filters) {
   if (filters.to) addFilter('a.attendance_date <= ?::date', filters.to);
   if (filters.status) addFilter('a.status = ?', filters.status);
   if (filters.student_id) addFilter('a.student_id = ?', Number(filters.student_id));
+  if (filters.teacher_id) addFilter('EXISTS (SELECT 1 FROM attendance_sessions ats JOIN classes c ON c.id=ats.class_id WHERE ats.id=a.session_id AND c.teacher_id = ?)', Number(filters.teacher_id));
 
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
   const result = await pool.query(
     `SELECT a.id, a.student_id, s.student_id AS student_code, s.full_name,
-            a.attendance_date, a.status, a.created_at
+            a.attendance_date, a.status, a.created_at, a.session_id, a.note
      FROM attendance a
      JOIN students s ON s.id = a.student_id
      ${where}

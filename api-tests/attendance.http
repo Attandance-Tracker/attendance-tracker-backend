@@ -1,0 +1,588 @@
+@apiUrl = http://127.0.0.1:5000/api
+@apiOrigin = http://127.0.0.1:5000
+@token = paste-bearer-token-here
+@teacherToken = paste-teacher-token-here
+@studentToken = paste-student-token-here
+@refreshToken = paste-refresh-token-here
+@classId = 1
+@studentId = 1
+@sessionId = 1
+@id = 1
+@date = 2098-01-01
+@decision = approve
+@qrToken = paste-qr-token-here
+@studentQrToken = paste-student-qr-token-here
+@resetToken = paste-reset-token-here
+@kioskPin = paste-kiosk-pin-here
+
+### GET /
+GET {{apiOrigin}}/
+Authorization: Bearer {{token}}
+
+
+### GET /api/attendance
+GET {{apiUrl}}/attendance
+Authorization: Bearer {{teacherToken}}
+
+
+### POST /api/attendance
+POST {{apiUrl}}/attendance
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "student_id": "{{studentId}}", "attendance_date": "2098-01-01", "status": "P" }
+
+
+### PUT /api/attendance/:id
+PUT {{apiUrl}}/attendance/{{id}}
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "status": "T", "reason": "TEST_correction" }
+
+
+### POST /api/attendance/check-in/code
+POST {{apiUrl}}/attendance/check-in/code
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{ "code": "K7M4PX" }
+
+
+### POST /api/attendance/check-in/face
+POST {{apiUrl}}/attendance/check-in/face
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "session_id": "{{sessionId}}", "embedding": [1024 normalized finite numbers], "model": "human-faceres", "liveness": { "real": 0.99, "live": 0.99 }, "mode": "class" }
+
+
+### POST /api/attendance/check-in/face/manual-confirm
+POST {{apiUrl}}/attendance/check-in/face/manual-confirm
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "session_id": "{{sessionId}}", "student_id": "{{studentId}}" }
+
+
+### POST /api/attendance/check-in/qr
+POST {{apiUrl}}/attendance/check-in/qr
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{ "token": "{{qrToken}}" }
+
+
+### POST /api/attendance/check-in/student-qr
+POST {{apiUrl}}/attendance/check-in/student-qr
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "session_id": "{{sessionId}}", "token": "{{studentQrToken}}" }
+
+
+### GET /api/attendance/history
+GET {{apiUrl}}/attendance/history
+Authorization: Bearer {{teacherToken}}
+
+
+### POST /api/attendance/manual
+POST {{apiUrl}}/attendance/manual
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "session_id": "{{sessionId}}", "records": [{ "student_id": "{{studentId}}", "status": "P", "note": "TEST_manual" }] }
+
+
+### GET /api/attendance/student-qr
+GET {{apiUrl}}/attendance/student-qr
+Authorization: Bearer {{studentToken}}
+
+
+### GET /api/audit-logs
+GET {{apiUrl}}/audit-logs
+Authorization: Bearer {{token}}
+
+
+### POST /api/auth/forgot-password
+POST {{apiUrl}}/auth/forgot-password
+Content-Type: application/json
+
+{ "email": "{{email}}" }
+
+
+### POST /api/auth/login
+POST {{apiUrl}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{username}}", "password": "{{password}}" }
+
+
+### POST /api/auth/logout
+POST {{apiUrl}}/auth/logout
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "refresh_token": "{{refreshToken}}" }
+
+
+### GET /api/auth/me
+GET {{apiUrl}}/auth/me
+Authorization: Bearer {{token}}
+
+
+### PATCH /api/auth/me
+PATCH {{apiUrl}}/auth/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+
+### DELETE /api/auth/me/avatar
+DELETE {{apiUrl}}/auth/me/avatar
+Authorization: Bearer {{token}}
+
+
+### GET /api/auth/me/avatar
+GET {{apiUrl}}/auth/me/avatar
+Authorization: Bearer {{token}}
+
+
+### PUT /api/auth/me/avatar
+PUT {{apiUrl}}/auth/me/avatar
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+%PDF-1.4 TEST attachment body
+
+
+### PUT /api/auth/me/password
+PUT {{apiUrl}}/auth/me/password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "current_password": "{{password}}", "new_password": "TEST_new_password_1234" }
+
+
+### POST /api/auth/refresh
+POST {{apiUrl}}/auth/refresh
+Content-Type: application/json
+
+{ "refresh_token": "{{refreshToken}}" }
+
+
+### POST /api/auth/reset-password
+POST {{apiUrl}}/auth/reset-password
+Content-Type: application/json
+
+{ "access_token": "{{resetToken}}", "new_password": "TEST_password_1234" }
+
+
+### GET /api/classes
+GET {{apiUrl}}/classes
+Authorization: Bearer {{teacherToken}}
+
+
+### POST /api/classes
+POST {{apiUrl}}/classes
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "name": "TEST_Class", "subject": "TEST_Subject", "term": "TEST_Term", "teacher_id": "{{teacherId}}", "schedule": { "days": [] } }
+
+
+### DELETE /api/classes/:id
+DELETE {{apiUrl}}/classes/{{id}}
+Authorization: Bearer {{teacherToken}}
+
+
+### GET /api/classes/:id
+GET {{apiUrl}}/classes/{{id}}
+Authorization: Bearer {{teacherToken}}
+
+
+### PATCH /api/classes/:id
+PATCH {{apiUrl}}/classes/{{id}}
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "room": "TEST_Room" }
+
+
+### GET /api/classes/:id/students
+GET {{apiUrl}}/classes/{{id}}/students
+Authorization: Bearer {{teacherToken}}
+
+
+### GET /api/dashboard
+GET {{apiUrl}}/dashboard
+Authorization: Bearer {{token}}
+
+
+### GET /api/enrollments
+GET {{apiUrl}}/enrollments
+Authorization: Bearer {{teacherToken}}
+
+
+### POST /api/enrollments
+POST {{apiUrl}}/enrollments
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "class_id": "{{classId}}", "student_ids": ["{{studentId}}"] }
+
+
+### DELETE /api/enrollments/:classId/:studentId
+DELETE {{apiUrl}}/enrollments/{{classId}}/{{studentId}}
+Authorization: Bearer {{teacherToken}}
+
+
+### POST /api/enrollments/import
+POST {{apiUrl}}/enrollments/import
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "class_id": "{{classId}}", "rows": [{ "student_code": "TEST_STUDENT_001" }] }
+
+
+### DELETE /api/face/:studentId
+DELETE {{apiUrl}}/face/{{studentId}}
+Authorization: Bearer {{token}}
+
+
+### POST /api/face/calibrate
+POST {{apiUrl}}/face/calibrate
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "class_id": "{{classId}}", "samples": [{ "student_id": "{{studentId}}", "embedding": [1024 normalized finite numbers] }, { "student_id": "{{studentId}}", "embedding": [1024 normalized finite numbers] }] }
+
+
+### POST /api/face/challenges
+POST {{apiUrl}}/face/challenges
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "session_id": "{{sessionId}}" }
+
+
+### POST /api/face/kiosk/verify-pin
+POST {{apiUrl}}/face/kiosk/verify-pin
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "pin": "{{kioskPin}}" }
+
+
+### DELETE /api/face/me
+DELETE {{apiUrl}}/face/me
+Authorization: Bearer {{token}}
+
+
+### POST /api/face/register
+POST {{apiUrl}}/face/register
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "consent": true, "student_id": "{{studentId}}", "model": "human-faceres", "samples": [{ "embedding": [1024 normalized finite numbers], "quality": {} }, { "embedding": [1024 normalized finite numbers], "quality": {} }, { "embedding": [1024 normalized finite numbers], "quality": {} }] }
+
+
+### GET /api/face/roster
+GET {{apiUrl}}/face/roster
+Authorization: Bearer {{token}}
+
+
+### GET /api/face/status
+GET {{apiUrl}}/face/status
+Authorization: Bearer {{token}}
+
+
+### GET /api/face/summary
+GET {{apiUrl}}/face/summary
+Authorization: Bearer {{token}}
+
+
+### GET /api/health
+GET {{apiUrl}}/health
+Authorization: Bearer {{token}}
+
+
+### GET /api/leave
+GET {{apiUrl}}/leave
+Authorization: Bearer {{token}}
+
+
+### POST /api/leave
+POST {{apiUrl}}/leave
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{ "class_id": "{{classId}}", "start_date": "2098-01-01", "end_date": "2098-01-01", "reason": "TEST_leave" }
+
+
+### DELETE /api/leave/:id
+DELETE {{apiUrl}}/leave/{{id}}
+Authorization: Bearer {{studentToken}}
+
+
+### PATCH /api/leave/:id/:decision
+PATCH {{apiUrl}}/leave/{{id}}/{{decision}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "review_note": "TEST_review" }
+
+
+### GET /api/leave/:id/attachment
+GET {{apiUrl}}/leave/{{id}}/attachment
+Authorization: Bearer {{studentToken}}
+
+
+### PUT /api/leave/:id/attachment
+PUT {{apiUrl}}/leave/{{id}}/attachment
+Authorization: Bearer {{studentToken}}
+Content-Type: application/pdf
+X-File-Name: TEST_attachment.pdf
+
+%PDF-1.4 TEST attachment body
+
+
+### GET /api/notifications
+GET {{apiUrl}}/notifications
+Authorization: Bearer {{token}}
+
+
+### DELETE /api/notifications/:id
+DELETE {{apiUrl}}/notifications/{{id}}
+Authorization: Bearer {{token}}
+
+
+### PATCH /api/notifications/:id/read
+PATCH {{apiUrl}}/notifications/{{id}}/read
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+
+### PATCH /api/notifications/read-all
+PATCH {{apiUrl}}/notifications/read-all
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+
+### GET /api/reports
+GET {{apiUrl}}/reports
+Authorization: Bearer {{token}}
+
+
+### GET /api/reports/export
+GET {{apiUrl}}/reports/export
+Authorization: Bearer {{token}}
+
+
+### GET /api/reports/monthly-sheet
+GET {{apiUrl}}/reports/monthly-sheet
+Authorization: Bearer {{token}}
+
+
+### GET /api/reports/student-dashboard
+GET {{apiUrl}}/reports/student-dashboard
+Authorization: Bearer {{studentToken}}
+
+
+### GET /api/reports/student/:id
+GET {{apiUrl}}/reports/student/{{id}}
+Authorization: Bearer {{token}}
+
+
+### GET /api/sessions
+GET {{apiUrl}}/sessions
+Authorization: Bearer {{teacherToken}}
+
+
+### POST /api/sessions
+POST {{apiUrl}}/sessions
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "class_id": "{{classId}}", "start_time": "2098-01-01T09:00:00Z", "end_time": "2098-01-01T10:00:00Z", "methods_enabled": ["manual", "code", "qr", "face"] }
+
+
+### GET /api/sessions/:id
+GET {{apiUrl}}/sessions/{{id}}
+Authorization: Bearer {{teacherToken}}
+
+
+### PATCH /api/sessions/:id
+PATCH {{apiUrl}}/sessions/{{id}}
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "late_after_minutes": 10 }
+
+
+### POST /api/sessions/:id/close
+POST {{apiUrl}}/sessions/{{id}}/close
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{}
+
+
+### POST /api/sessions/:id/end
+POST {{apiUrl}}/sessions/{{id}}/end
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{}
+
+
+### POST /api/sessions/:id/generate-code
+POST {{apiUrl}}/sessions/{{id}}/generate-code
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{}
+
+
+### GET /api/sessions/:id/roster
+GET {{apiUrl}}/sessions/{{id}}/roster
+Authorization: Bearer {{teacherToken}}
+
+
+### POST /api/sessions/:id/rotate-qr
+POST {{apiUrl}}/sessions/{{id}}/rotate-qr
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{}
+
+
+### POST /api/sessions/:id/start
+POST {{apiUrl}}/sessions/{{id}}/start
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{}
+
+
+### GET /api/settings
+GET {{apiUrl}}/settings
+Authorization: Bearer {{token}}
+
+
+### PUT /api/settings
+PUT {{apiUrl}}/settings
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "school_name": "TEST_School", "late_after_minutes_default": 10, "min_attendance_rate": 75, "face_match_threshold": 0.55, "consecutive_absence_alert": 3, "geofence_enabled": false, "email_notifications_enabled": false }
+
+
+### GET /api/settings/holidays
+GET {{apiUrl}}/settings/holidays
+Authorization: Bearer {{token}}
+
+
+### POST /api/settings/holidays
+POST {{apiUrl}}/settings/holidays
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "date": "2098-01-01", "name": "TEST_Holiday" }
+
+
+### DELETE /api/settings/holidays/:date
+DELETE {{apiUrl}}/settings/holidays/{{date}}
+Authorization: Bearer {{token}}
+
+
+### PUT /api/settings/holidays/:date
+PUT {{apiUrl}}/settings/holidays/{{date}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "date": "2098-01-01", "name": "TEST_Holiday" }
+
+
+### POST /api/settings/holidays/import
+POST {{apiUrl}}/settings/holidays/import
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "rows": [{ "date": "2098-01-01", "name": "TEST_Holiday" }] }
+
+
+### GET /api/students
+GET {{apiUrl}}/students
+Authorization: Bearer {{token}}
+
+
+### POST /api/students
+POST {{apiUrl}}/students
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+
+### DELETE /api/students/:id
+DELETE {{apiUrl}}/students/{{id}}
+Authorization: Bearer {{token}}
+
+
+### GET /api/students/:id
+GET {{apiUrl}}/students/{{id}}
+Authorization: Bearer {{token}}
+
+
+### PUT /api/students/:id
+PUT {{apiUrl}}/students/{{id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+
+### GET /api/users
+GET {{apiUrl}}/users
+Authorization: Bearer {{token}}
+
+
+### POST /api/users
+POST {{apiUrl}}/users
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "full_name": "TEST_User", "email": "test-new@example.invalid", "password": "TEST_password_1234", "role": "teacher" }
+
+
+### GET /api/users/:id
+GET {{apiUrl}}/users/{{id}}
+Authorization: Bearer {{token}}
+
+
+### PATCH /api/users/:id
+PATCH {{apiUrl}}/users/{{id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "is_active": false }
+
+
+### PUT /api/users/:id
+PUT {{apiUrl}}/users/{{id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "full_name": "TEST_User_Updated" }
+
+
+### POST /api/users/import
+POST {{apiUrl}}/users/import
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "rows": [{ "full_name": "TEST_User", "email": "test-import@example.invalid", "password": "TEST_password_1234", "role": "teacher" }] }
+
+

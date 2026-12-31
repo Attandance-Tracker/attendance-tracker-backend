@@ -7,13 +7,14 @@ function generateToken(user) {
   }
 
   return jwt.sign(
-    { role: user.role },
+    { role: user.role, ver: Number(user.token_version || 0) },
     secret,
     {
       subject: String(user.id),
       expiresIn: process.env.JWT_EXPIRES_IN || '24h',
       issuer: 'attendance-tracker-api',
-      audience: 'attendance-tracker-client'
+      audience: 'attendance-tracker-client',
+      algorithm: 'HS256'
     }
   );
 }

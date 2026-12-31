@@ -1,0 +1,9 @@
+$kind: http-request
+name: /api/dashboard
+url: http://localhost:5000/api/dashboard
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_11a5}}"
+order: 1000
