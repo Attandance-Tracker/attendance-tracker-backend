@@ -10,8 +10,9 @@ const studentPhotoService = require('./studentPhotoService');
 
 const HUMAN_MODEL = faceMatcher.HUMAN_MODEL;
 const HUMAN_DIMENSION = faceMatcher.HUMAN_DIMENSION;
-const MIN_REAL_SCORE = 0.8;
-const MIN_LIVE_SCORE = 0.8;
+// Human's FaceID example uses a 0.6 minimum confidence for both checks.
+const MIN_REAL_SCORE = 0.6;
+const MIN_LIVE_SCORE = 0.6;
 
 function fail(message, status = 400, publicCode = null) {
   throw Object.assign(new Error(message), { status, ...(publicCode ? { publicCode } : {}) });
@@ -351,7 +352,7 @@ async function performCheckIn(user, input) {
   const session = sessionResult.rows[0];
   if (!session) fail('Attendance session not found', 404);
   if (session.status !== 'open') fail('This attendance session is not open', 409, 'SESSION_NOT_OPEN');
-  if (!session.is_after_start || !session.is_before_end) fail('The attendance session is outside its check-in time window', 409, 'SESSION_OUTSIDE_TIME_WINDOW');
+  if (!session.is_after_start) fail('Face check-in is not open yet. Wait until the session start time.', 409, 'SESSION_NOT_STARTED');
   if (!session.methods_enabled.includes('face')) fail('Face check-in is disabled for this session', 403, 'FACE_METHOD_DISABLED');
 
   let candidates;
@@ -386,6 +387,9 @@ async function performCheckIn(user, input) {
     threshold,
     margin
   });
+  if (!session.is_before_end && !match.matched) {
+    fail('The attendance session has ended. Start a new session to record attendance.', 409, 'SESSION_OUTSIDE_TIME_WINDOW');
+  }
   if (!match.matched) {
     if (match.reason === 'AMBIGUOUS_MATCH') fail('The face match is ambiguous. Move closer and try again.', 422, 'MATCH_AMBIGUOUS');
     fail('No enrolled face matched this session', 422, match.reason === 'NO_ENROLLED_FACES' ? 'NO_ENROLLED_FACES' : 'NO_MATCH');

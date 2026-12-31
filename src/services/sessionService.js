@@ -366,7 +366,6 @@ function publicCheckin(result, student) {
 }
 
 async function storeCheckin(sessionId, studentId, method, userId, location = {}, faceMetadata = null, skipGeofence = false) {
-  if (!skipGeofence) await checkGeofence(sessionId, location);
   const result = await pool.query(
     `SELECT id, class_id, status, start_time, end_time, late_after_minutes, methods_enabled,
             end_time > NOW() AS is_before_end,
@@ -374,12 +373,13 @@ async function storeCheckin(sessionId, studentId, method, userId, location = {},
      FROM attendance_sessions WHERE id=$1`, [sessionId]);
   const session = result.rows[0];
   if (!session || session.status !== 'open') fail('This attendance session is not open', 409);
-  if (!session.is_before_end) fail('This attendance session has ended', 409);
   const requiredMethod = method === 'face_manual_confirm' ? 'face' : method;
   if (!session.methods_enabled.includes(requiredMethod)) fail('This attendance method is disabled for the session', 403);
   if (!(await enrolled(studentId, session.class_id))) fail('This student is not enrolled in this class', 403);
   const existing = await pool.query('SELECT id, status, attendance_date, created_at FROM attendance WHERE session_id=$1 AND student_id=$2', [sessionId, studentId]);
   if (existing.rowCount) return { record: existing.rows[0], alreadyCheckedIn: true };
+  if (!session.is_before_end) fail('This attendance session has ended', 409, 'SESSION_OUTSIDE_TIME_WINDOW');
+  if (!skipGeofence) await checkGeofence(sessionId, location);
   const status = session.is_late ? 'Late' : 'Present';
   const inserted = await pool.query(
     `INSERT INTO attendance (student_id, attendance_date, status, session_id, method, face_metadata)
