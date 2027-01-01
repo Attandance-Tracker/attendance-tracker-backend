@@ -103,6 +103,37 @@ async function archiveClass(user, id) {
   return result.rowCount > 0;
 }
 
+async function deleteClass(user, id) {
+  if (user.role !== 'admin') fail('Only administrators can delete classes', 403);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const existing = await client.query('SELECT * FROM classes WHERE id = $1 FOR UPDATE', [id]);
+    if (!existing.rowCount) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+
+    const sessions = await client.query('SELECT 1 FROM attendance_sessions WHERE class_id = $1 LIMIT 1', [id]);
+    if (sessions.rowCount) {
+      fail('This class has attendance sessions and cannot be deleted. Archive it to preserve attendance history.', 409);
+    }
+
+    await writeAudit(client, user.id, 'class.deleted', 'class', id, existing.rows[0], null);
+    await client.query('DELETE FROM classes WHERE id = $1', [id]);
+    await client.query('COMMIT');
+    return true;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (error.code === '23503') {
+      fail('This class has attendance sessions and cannot be deleted. Archive it to preserve attendance history.', 409);
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function listClassStudents(user, classId, { membership = 'enrolled', search = '', page = 1, limit = 100 }) {
   const item = await getClass(classId, user);
   if (!item) return null;
@@ -207,4 +238,4 @@ async function listEnrollments(user) {
   return { enrollments: result.rows, items: result.rows, total: result.rowCount };
 }
 
-module.exports = { canManageClass, listClasses, getClass, createClass, updateClass, archiveClass, listClassStudents, enroll, importEnrollments, listEnrollments, removeEnrollment };
+module.exports = { canManageClass, listClasses, getClass, createClass, updateClass, archiveClass, deleteClass, listClassStudents, enroll, importEnrollments, listEnrollments, removeEnrollment };

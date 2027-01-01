@@ -36,20 +36,32 @@ async function create(user, input) {
   if (user.role !== 'student') fail('Only students can submit leave requests', 403);
   const student = await sessionService.studentForUser(user.id);
   if (input.end_date < input.start_date) fail('End date must be on or after the start date');
-  if (input.class_id && !(await pool.query('SELECT 1 FROM class_enrollments WHERE class_id=$1 AND student_id=$2', [input.class_id, student.id])).rowCount) {
-    fail('You are not enrolled in this class', 403);
+  const client = await pool.connect();
+  let requestId;
+  try {
+    await client.query('BEGIN');
+    if (input.class_id && !(await client.query('SELECT 1 FROM class_enrollments WHERE class_id=$1 AND student_id=$2', [input.class_id, student.id])).rowCount) {
+      fail('You are not enrolled in this class', 403);
+    }
+    const inserted = await client.query(
+      `INSERT INTO leave_requests (student_id, class_id, start_date, end_date, reason)
+       VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+      [student.id, input.class_id || null, input.start_date, input.end_date, input.reason.trim()]
+    );
+    requestId = inserted.rows[0].id;
+    const admins = await client.query("SELECT id FROM users WHERE role='admin' AND is_active=TRUE");
+    for (const admin of admins.rows) {
+      await client.query('INSERT INTO notifications (user_id,title,message) VALUES ($1,$2,$3)', [admin.id, 'Leave request submitted', `${student.full_name} submitted a leave request.`]);
+    }
+    await writeAudit(client, user.id, 'leave.created', 'leave_request', requestId, null, { class_id: input.class_id || null, start_date: input.start_date, end_date: input.end_date });
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
   }
-  const inserted = await pool.query(
-    `INSERT INTO leave_requests (student_id, class_id, start_date, end_date, reason)
-     VALUES ($1,$2,$3,$4,$5) RETURNING id`,
-    [student.id, input.class_id || null, input.start_date, input.end_date, input.reason.trim()]
-  );
-  const admins = await pool.query("SELECT id FROM users WHERE role='admin' AND is_active=TRUE");
-  for (const admin of admins.rows) {
-    await pool.query('INSERT INTO notifications (user_id,title,message) VALUES ($1,$2,$3)', [admin.id, 'Leave request submitted', `${student.full_name} submitted a leave request.`]);
-  }
-  await writeAudit(pool, user.id, 'leave.created', 'leave_request', inserted.rows[0].id, null, { class_id: input.class_id || null, start_date: input.start_date, end_date: input.end_date });
-  return getForUser(user, inserted.rows[0].id);
+  return getForUser(user, requestId);
 }
 
 async function getForUser(user, id) {

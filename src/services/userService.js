@@ -61,6 +61,30 @@ async function attachStudent(client, userId, details) {
       [details.full_name, details.gender || null, details.email, details.phone || null, student.id]
     );
   }
+  // A user can have only one linked student record. Keep any previous student
+  // row and its attendance history, but release the account link before moving.
+  await client.query('UPDATE students SET user_id = NULL WHERE user_id = $1 AND id <> $2', [userId, student.id]);
+  await client.query('UPDATE students SET user_id = $1 WHERE id = $2', [userId, student.id]);
+}
+
+async function linkOrCreateStudent(client, userId, studentCode, details = {}) {
+  const result = await client.query(
+    'SELECT id, user_id FROM students WHERE student_id = $1 FOR UPDATE',
+    [studentCode]
+  );
+  let student = result.rows[0];
+  if (!student) {
+    const created = await client.query(
+      `INSERT INTO students (student_id, full_name, gender, email, phone)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id, user_id`,
+      [studentCode, details.full_name || 'Student', details.gender || null, details.email || null, details.phone || null]
+    );
+    student = created.rows[0];
+  }
+  if (student.user_id && Number(student.user_id) !== Number(userId)) {
+    throw Object.assign(new Error('That student is already linked to another account'), { status: 409 });
+  }
+  await client.query('UPDATE students SET user_id = NULL WHERE user_id = $1 AND id <> $2', [userId, student.id]);
   await client.query('UPDATE students SET user_id = $1 WHERE id = $2', [userId, student.id]);
 }
 
@@ -79,6 +103,7 @@ async function createUser(input, actorId = null) {
     );
     const id = inserted.rows[0].id;
     if (input.role === 'student') await attachStudent(client, id, input);
+    else if (input.student_code) await linkOrCreateStudent(client, id, input.student_code, input);
     await writeAudit(client, actorId, 'user.created', 'user', id, null, { email, role: input.role });
     await client.query('COMMIT');
     return getUser(id);
@@ -94,13 +119,13 @@ async function updateUser(id, input, actorId = null) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const existing = await client.query('SELECT id, role FROM users WHERE id = $1 FOR UPDATE', [id]);
+    const existing = await client.query('SELECT id, role, full_name, email, phone FROM users WHERE id = $1 FOR UPDATE', [id]);
     if (!existing.rows[0]) {
       await client.query('ROLLBACK');
       return null;
     }
     const role = input.role || existing.rows[0].role;
-    const linkedStudent = await client.query('SELECT id, student_id FROM students WHERE user_id = $1 FOR UPDATE', [id]);
+    const linkedStudent = await client.query('SELECT id, student_id, gender FROM students WHERE user_id = $1 FOR UPDATE', [id]);
     await client.query(
       `UPDATE users SET full_name = COALESCE($1, full_name), phone = $2,
          language = COALESCE($3, language), role = $4 WHERE id = $5`,
@@ -116,6 +141,17 @@ async function updateUser(id, input, actorId = null) {
         full_name: input.full_name || (await client.query('SELECT full_name FROM users WHERE id=$1', [id])).rows[0].full_name,
         email: (await client.query('SELECT email FROM users WHERE id=$1', [id])).rows[0].email
       });
+    } else if (Object.prototype.hasOwnProperty.call(input, 'student_code')) {
+      const studentCode = String(input.student_code || '').trim();
+      if (studentCode) {
+        await linkOrCreateStudent(client, id, studentCode, {
+          full_name: input.full_name || existing.rows[0].full_name,
+          gender: input.gender || linkedStudent.rows[0]?.gender || null,
+          email: existing.rows[0].email,
+          phone: input.phone ?? existing.rows[0].phone
+        });
+      }
+      else await client.query('UPDATE students SET user_id = NULL WHERE user_id = $1', [id]);
     } else if (existing.rows[0].role === 'student') {
       await client.query('UPDATE students SET user_id = NULL WHERE user_id = $1', [id]);
     }
@@ -135,6 +171,49 @@ async function setActive(id, isActive, actorId = null) {
   const result = await pool.query('UPDATE users SET is_active = $1 WHERE id = $2 RETURNING id', [isActive, id]);
   if (result.rowCount) await writeAudit(pool, actorId, isActive ? 'user.enabled' : 'user.disabled', 'user', id);
   return result.rows[0] ? getUser(id) : null;
+}
+
+async function deleteUser(id, actorId = null) {
+  if (Number(id) === Number(actorId)) {
+    throw Object.assign(new Error('You cannot delete your own account'), { status: 400 });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const target = await client.query(
+      'SELECT id, email, full_name, role, is_active FROM users WHERE id = $1 FOR UPDATE',
+      [id]
+    );
+    if (!target.rows[0]) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+    const user = target.rows[0];
+    if (user.role === 'admin' && user.is_active) {
+      const admins = await client.query(
+        "SELECT COUNT(*)::int AS total FROM users WHERE role = 'admin' AND is_active = TRUE"
+      );
+      if (admins.rows[0].total <= 1) {
+        throw Object.assign(new Error('The last active administrator cannot be deleted'), { status: 409 });
+      }
+    }
+    await writeAudit(client, actorId, 'user.deleted', 'user', id, {
+      email: user.email,
+      full_name: user.full_name,
+      role: user.role
+    }, null);
+    await client.query('DELETE FROM users WHERE id = $1', [id]);
+    await client.query('COMMIT');
+    return true;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error.code === '23503') {
+      throw Object.assign(new Error('This account is still required by another record and cannot be deleted.'), { status: 409 });
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function importUsers(rows, actorId = null) {
@@ -176,4 +255,4 @@ async function importUsers(rows, actorId = null) {
   return { created_count: created, failed_count: report.filter((row) => row.status === 'failed').length, rows: report };
 }
 
-module.exports = { listUsers, getUser, createUser, updateUser, setActive, importUsers };
+module.exports = { listUsers, getUser, createUser, updateUser, setActive, deleteUser, importUsers };

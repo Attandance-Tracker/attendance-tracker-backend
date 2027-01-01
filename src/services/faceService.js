@@ -23,11 +23,6 @@ function faceLog(stage, detail = {}) {
 }
 
 async function resolveStudent(user, requestedId) {
-  if (user.role === 'student') {
-    const student = await sessionService.studentForUser(user.id);
-    if (requestedId && String(requestedId) !== String(student.id)) fail('You can only manage your own face data', 403);
-    return student;
-  }
   if (!['admin', 'teacher'].includes(user.role) || !requestedId) fail('Staff permission and a student ID are required', 403);
   const result = user.role === 'teacher'
     ? await pool.query(
@@ -42,6 +37,7 @@ async function resolveStudent(user, requestedId) {
 }
 
 async function status(user, requestedId) {
+  if (!['admin', 'teacher'].includes(user.role)) fail('Student accounts cannot access face data. Use a class QR or attendance code to check in.', 403, 'FACE_STUDENT_DISABLED');
   const student = await resolveStudent(user, requestedId);
   const result = await pool.query(
     `SELECT fc.model,fc.dim,fc.sample_count,fc.quality,fc.consent_at,s.photo_consent_at,
@@ -76,7 +72,8 @@ async function summary(user) {
             COALESCE(SUM(fc.sample_count) FILTER (WHERE fc.model=$1 AND fc.dim=$2),0)::int AS samples
      FROM students s
      LEFT JOIN users u ON u.id=s.user_id
-     LEFT JOIN face_credentials fc ON fc.student_id=s.id`, [HUMAN_MODEL, HUMAN_DIMENSION]
+     LEFT JOIN face_credentials fc ON fc.student_id=s.id
+     WHERE u.id IS NULL OR u.role='student'`, [HUMAN_MODEL, HUMAN_DIMENSION]
   );
   const total = result.rows[0]?.total || 0;
   const registered = result.rows[0]?.registered || 0;
@@ -94,7 +91,9 @@ async function summary(user) {
 
 async function roster(user, { search, studentId, classId, isActive, faceStatus, page = 1, limit = 25 } = {}) {
   if (user.role !== 'admin') fail('Administrator permission is required', 403);
-  const conditions = [];
+  // Face enrollment is for students. Some staff accounts may be linked to a
+  // legacy student row, but must not appear in the student face roster.
+  const conditions = ["(u.id IS NULL OR u.role='student')"];
   const values = [];
   if (studentId) {
     values.push(studentId);
@@ -151,6 +150,7 @@ async function roster(user, { search, studentId, classId, isActive, faceStatus, 
 }
 
 async function register(user, input) {
+  if (!['admin', 'teacher'].includes(user.role)) fail('Student accounts cannot register face data. Use a class QR or attendance code to check in.', 403, 'FACE_STUDENT_DISABLED');
   if (input.consent !== true) fail('Consent is required before storing face data', 400);
   if (input.model !== HUMAN_MODEL) fail(`Unsupported face model. Expected ${HUMAN_MODEL}.`, 400, 'FACE_MODEL_UNSUPPORTED');
   if (!Array.isArray(input.samples) || input.samples.length < 1 || input.samples.length > 5) fail('Provide between one and five face samples');
@@ -271,14 +271,11 @@ async function remove(user, requestedId) {
 }
 
 async function createChallenge(user, sessionId) {
+  if (!['admin', 'teacher'].includes(user.role)) fail('Student accounts cannot use face check-in. Use a class QR or attendance code instead.', 403, 'FACE_STUDENT_DISABLED');
   const sessionResult = await pool.query('SELECT id,class_id,status,end_time,methods_enabled,end_time > NOW() AS is_before_end FROM attendance_sessions WHERE id=$1', [sessionId]);
   const session = sessionResult.rows[0];
   if (!session || session.status !== 'open' || !session.is_before_end || !session.methods_enabled.includes('face')) fail('Select an open face-enabled session first', 409);
-  if (user.role === 'student') {
-    const student = await sessionService.studentForUser(user.id);
-    const enrolled = await pool.query('SELECT 1 FROM class_enrollments WHERE class_id=$1 AND student_id=$2', [session.class_id, student.id]);
-    if (!enrolled.rowCount) fail('You are not enrolled in this class', 403);
-  } else if (!['admin', 'teacher'].includes(user.role) || !(await classService.canManageClass(user, session.class_id))) {
+  if (!(await classService.canManageClass(user, session.class_id))) {
     fail('You do not have permission to use face check-in for this session', 403);
   }
   const challenge = ['blink', 'turn_left', 'turn_right'][crypto.randomInt(0, 3)];
@@ -328,6 +325,7 @@ async function checkIn(user, input) {
 }
 
 async function performCheckIn(user, input) {
+  if (!['admin', 'teacher'].includes(user.role)) fail('Student accounts cannot use face check-in. Use a class QR or attendance code instead.', 403, 'FACE_STUDENT_DISABLED');
   const sessionId = Number(input.session_id);
   if (!Number.isSafeInteger(sessionId) || sessionId < 1) fail('Session ID is invalid', 400, 'SESSION_ID_INVALID');
   if (input.model !== HUMAN_MODEL) fail(`Unsupported face model. Expected ${HUMAN_MODEL}.`, 400, 'FACE_MODEL_UNSUPPORTED');
@@ -355,21 +353,9 @@ async function performCheckIn(user, input) {
   if (!session.is_after_start) fail('Face check-in is not open yet. Wait until the session start time.', 409, 'SESSION_NOT_STARTED');
   if (!session.methods_enabled.includes('face')) fail('Face check-in is disabled for this session', 403, 'FACE_METHOD_DISABLED');
 
-  let candidates;
-  let studentId = null;
-  if (input.mode === 'self') {
-    if (user.role !== 'student') fail('Student permission is required for self face check-in', 403);
-    const student = await sessionService.studentForUser(user.id);
-    studentId = Number(student.id);
-    const enrolled = await pool.query('SELECT 1 FROM class_enrollments WHERE class_id=$1 AND student_id=$2', [session.class_id, student.id]);
-    if (!enrolled.rowCount) fail('You are not enrolled in this class', 403, 'STUDENT_NOT_ENROLLED');
-    candidates = (await faceMatcher.getClassCandidates(session.class_id)).filter((candidate) => candidate.id === studentId);
-  } else if (input.mode === 'class') {
-    if (!['admin', 'teacher'].includes(user.role) || !(await classService.canManageClass(user, session.class_id))) fail('Staff permission is required for class face check-in', 403);
-    candidates = await faceMatcher.getClassCandidates(session.class_id);
-  } else {
-    fail('Face check-in mode is invalid');
-  }
+  if (input.mode !== 'class') fail('Student accounts cannot use face check-in. Use a class QR or attendance code instead.', 403, 'FACE_STUDENT_DISABLED');
+  if (!(await classService.canManageClass(user, session.class_id))) fail('Staff permission is required for class face check-in', 403);
+  const candidates = await faceMatcher.getClassCandidates(session.class_id);
   if (!candidates.length) fail('No enrolled Human face data is available for this student or class. Re-enroll the student.', 422, 'NO_ENROLLED_FACES');
 
   const config = await pool.query('SELECT face_match_threshold,face_match_margin FROM school_settings WHERE singleton=TRUE');

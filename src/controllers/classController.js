@@ -25,6 +25,12 @@ exports.archive = asyncHandler(async (req, res) => {
   return res.status(204).end();
 });
 
+exports.remove = asyncHandler(async (req, res) => {
+  const deleted = await classService.deleteClass(req.user, req.params.id);
+  if (!deleted) return res.status(404).json({ error: 'Class not found' });
+  return res.status(204).end();
+});
+
 exports.students = asyncHandler(async (req, res) => {
   const result = await classService.listClassStudents(req.user, req.params.id, {
     membership: req.query.membership || 'enrolled', search: req.query.search,

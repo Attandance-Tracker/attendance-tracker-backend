@@ -18,7 +18,7 @@ router.get('/student-qr', authorize('student'), attendanceController.studentQr);
 router.post('/check-in/code', authorize('student'), codeCheckInLimiter, attendanceController.checkInCode);
 router.post('/check-in/qr', authorize('student'), attendanceController.checkInQr);
 router.post('/check-in/student-qr', authorize('admin', 'teacher'), attendanceController.checkInStudentQr);
-router.post('/check-in/face', authorize('admin', 'teacher', 'student'), faceCheckInLimiter, attendanceController.checkInFace);
+router.post('/check-in/face', authorize('admin', 'teacher'), faceCheckInLimiter, attendanceController.checkInFace);
 router.post('/check-in/face/manual-confirm', authorize('admin', 'teacher'), faceCheckInLimiter,
   body('session_id').isInt({ min: 1 }), body('student_id').isInt({ min: 1 }), validateRequest,
   attendanceController.confirmFaceAttendance);

@@ -1,6 +1,6 @@
 const pool = require('../config/database');
 
-async function listStudents({ search, classId, membership, isActive, page = 1, limit = 100, userId, teacherId } = {}) {
+async function listStudents({ search, classId, membership, isActive, page = 1, limit = 100, userId, teacherId, excludeStaff = false } = {}) {
   const conditions = [];
   const values = [];
   if (search) {
@@ -15,6 +15,7 @@ async function listStudents({ search, classId, membership, isActive, page = 1, l
     values.push(teacherId);
     conditions.push(`EXISTS (SELECT 1 FROM class_enrollments e JOIN classes c ON c.id=e.class_id WHERE e.student_id=s.id AND c.teacher_id=$${values.length} AND c.archived_at IS NULL)`);
   }
+  if (excludeStaff) conditions.push(`(u.id IS NULL OR u.role = 'student')`);
   if (isActive !== undefined && isActive !== '') {
     values.push(isActive === true || isActive === 'true');
     conditions.push(`COALESCE(u.is_active,FALSE)=$${values.length}`);
@@ -61,15 +62,40 @@ async function teacherCanViewStudent(teacherId, studentId) {
   return result.rowCount > 0;
 }
 
-async function createStudent(student) {
-  const result = await pool.query(
-    `INSERT INTO students (student_id, full_name, gender, email, phone)
-     VALUES ($1, $2, $3, $4, $5)
-     RETURNING id, student_id, student_id AS student_code, full_name, gender, email, phone, created_at,
-               photo_consent_at, FALSE AS has_photo`,
-    [student.student_id, student.full_name, student.gender || null, student.email || null, student.phone || null]
-  );
-  return result.rows[0];
+async function createStudent(student, { classId = null, teacherId = null } = {}) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    if (classId) {
+      const classResult = await client.query(
+        'SELECT id, teacher_id FROM classes WHERE id=$1 AND archived_at IS NULL FOR UPDATE', [classId]
+      );
+      const classRow = classResult.rows[0];
+      if (!classRow) throw Object.assign(new Error('Class not found.'), { status: 404 });
+      if (teacherId && Number(classRow.teacher_id) !== Number(teacherId)) {
+        throw Object.assign(new Error('You can add students only to your own classes.'), { status: 403 });
+      }
+    }
+    const result = await client.query(
+      `INSERT INTO students (student_id, full_name, gender, email, phone)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id, student_id, student_id AS student_code, full_name, gender, email, phone, created_at,
+                 photo_consent_at, FALSE AS has_photo`,
+      [student.student_id, student.full_name, student.gender || null, student.email || null, student.phone || null]
+    );
+    if (classId) {
+      await client.query(
+        'INSERT INTO class_enrollments (class_id, student_id) VALUES ($1, $2)', [classId, result.rows[0].id]
+      );
+    }
+    await client.query('COMMIT');
+    return result.rows[0];
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function updateStudent(id, student) {
@@ -94,10 +120,30 @@ async function updateStudent(id, student) {
 }
 
 async function deleteStudent(id) {
-  const account = await pool.query('SELECT user_id FROM students WHERE id=$1', [id]);
-  if (account.rows[0]?.user_id) throw Object.assign(new Error('Unlink or disable the student account before deleting this student'), { status: 409 });
-  const result = await pool.query('DELETE FROM students WHERE id = $1 RETURNING id', [id]);
-  return result.rowCount > 0;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const current = await client.query('SELECT id, user_id FROM students WHERE id=$1 FOR UPDATE', [id]);
+    if (!current.rows[0]) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+    if (current.rows[0].user_id) {
+      throw Object.assign(new Error('Delete or unlink this student\'s login account from the Users page before deleting the student record.'), { status: 409 });
+    }
+    await client.query('DELETE FROM attendance WHERE student_id=$1', [id]);
+    const result = await client.query('DELETE FROM students WHERE id = $1 RETURNING id', [id]);
+    await client.query('COMMIT');
+    return result.rowCount > 0;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error.code === '23503') {
+      throw Object.assign(new Error('This student is still linked to another account or record and cannot be deleted.'), { status: 409 });
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 module.exports = { listStudents, getStudent, teacherCanViewStudent, createStudent, updateStudent, deleteStudent };

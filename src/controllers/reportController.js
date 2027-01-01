@@ -14,7 +14,28 @@ exports.summary = asyncHandler(async (req, res) => {
   const [from, to] = dateBounds(req.query);
   const teacherId = req.user.role === 'teacher' ? req.user.id : null;
   const result = await pool.query(
-    `SELECT s.id, s.student_id, s.full_name,
+    `SELECT s.id, s.student_id, s.full_name, s.gender,
+            COALESCE((
+              SELECT string_agg(DISTINCT c.name, ', ' ORDER BY c.name)
+              FROM class_enrollments ce
+              JOIN classes c ON c.id=ce.class_id AND c.archived_at IS NULL
+              WHERE ce.student_id=s.id AND ($3::bigint IS NULL OR c.teacher_id=$3)
+            ), '') AS class_names,
+            COALESCE((
+              SELECT array_agg(DISTINCT COALESCE(a2.method, 'manual') ORDER BY COALESCE(a2.method, 'manual'))
+              FROM attendance a2
+              WHERE a2.student_id=s.id
+                AND a2.attendance_date BETWEEN $1::date AND $2::date
+                AND ($3::bigint IS NULL OR EXISTS (
+                  SELECT 1 FROM attendance_sessions ats2
+                  JOIN classes ac2 ON ac2.id=ats2.class_id
+                  WHERE ats2.id=a2.session_id AND ac2.teacher_id=$3
+                ) OR ($3::bigint IS NOT NULL AND a2.session_id IS NULL AND EXISTS (
+                  SELECT 1 FROM class_enrollments ce2
+                  JOIN classes ac2 ON ac2.id=ce2.class_id
+                  WHERE ce2.student_id=s.id AND ac2.teacher_id=$3 AND ac2.archived_at IS NULL
+                )))
+            ), ARRAY[]::varchar[]) AS attendance_methods,
             COUNT(a.id)::int AS total,
             COUNT(a.id) FILTER (WHERE a.status = 'Present')::int AS present,
             COUNT(a.id) FILTER (WHERE a.status = 'Absent')::int AS absent,
@@ -27,7 +48,8 @@ exports.summary = asyncHandler(async (req, res) => {
      FROM students s
      LEFT JOIN attendance a ON a.student_id = s.id
        AND a.attendance_date BETWEEN $1::date AND $2::date
-       AND ($3::bigint IS NULL OR EXISTS (SELECT 1 FROM attendance_sessions ats JOIN classes ac ON ac.id=ats.class_id WHERE ats.id=a.session_id AND ac.teacher_id=$3))
+       AND ($3::bigint IS NULL OR EXISTS (SELECT 1 FROM attendance_sessions ats JOIN classes ac ON ac.id=ats.class_id WHERE ats.id=a.session_id AND ac.teacher_id=$3)
+         OR (a.session_id IS NULL AND EXISTS (SELECT 1 FROM class_enrollments ce2 JOIN classes ac2 ON ac2.id=ce2.class_id WHERE ce2.student_id=a.student_id AND ac2.teacher_id=$3 AND ac2.archived_at IS NULL)))
      WHERE $3::bigint IS NULL OR EXISTS (SELECT 1 FROM class_enrollments ce JOIN classes c ON c.id=ce.class_id WHERE ce.student_id=s.id AND c.teacher_id=$3 AND c.archived_at IS NULL)
      GROUP BY s.id
      ORDER BY s.full_name`,
@@ -75,15 +97,35 @@ exports.student = asyncHandler(async (req, res) => {
             END AS attendance_rate
      FROM attendance
      WHERE student_id = $1 AND attendance_date BETWEEN $2::date AND $3::date
-       AND ($4::bigint IS NULL OR EXISTS (SELECT 1 FROM attendance_sessions ats JOIN classes c ON c.id=ats.class_id WHERE ats.id=attendance.session_id AND c.teacher_id=$4))`,
+       AND ($4::bigint IS NULL
+         OR EXISTS (SELECT 1 FROM attendance_sessions ats JOIN classes c ON c.id=ats.class_id WHERE ats.id=attendance.session_id AND c.teacher_id=$4)
+         OR (attendance.session_id IS NULL AND EXISTS (
+           SELECT 1 FROM class_enrollments ce JOIN classes c ON c.id=ce.class_id
+           WHERE ce.student_id=attendance.student_id AND c.teacher_id=$4 AND c.archived_at IS NULL
+         )))`,
     [student.id, from, to, teacherId]
   );
   const history = await pool.query(
-    `SELECT id, attendance_date, status
-     FROM attendance
-     WHERE student_id = $1 AND attendance_date BETWEEN $2::date AND $3::date
-       AND ($4::bigint IS NULL OR EXISTS (SELECT 1 FROM attendance_sessions ats JOIN classes c ON c.id=ats.class_id WHERE ats.id=attendance.session_id AND c.teacher_id=$4))
-     ORDER BY attendance_date DESC`,
+    `SELECT a.id, to_char(a.attendance_date, 'YYYY-MM-DD') AS attendance_date,
+            a.status, COALESCE(a.method, 'manual') AS method,
+            COALESCE(c.name, (
+              SELECT string_agg(DISTINCT fallback_class.name, ', ' ORDER BY fallback_class.name)
+              FROM class_enrollments fallback_enrollment
+              JOIN classes fallback_class ON fallback_class.id=fallback_enrollment.class_id
+              WHERE fallback_enrollment.student_id=a.student_id
+                AND fallback_class.archived_at IS NULL
+                AND ($4::bigint IS NULL OR fallback_class.teacher_id=$4)
+            )) AS class_name
+     FROM attendance a
+     LEFT JOIN attendance_sessions ats ON ats.id=a.session_id
+     LEFT JOIN classes c ON c.id=ats.class_id
+     WHERE a.student_id = $1 AND a.attendance_date BETWEEN $2::date AND $3::date
+       AND ($4::bigint IS NULL OR c.teacher_id=$4 OR (a.session_id IS NULL AND EXISTS (
+         SELECT 1 FROM class_enrollments ce
+         JOIN classes teacher_class ON teacher_class.id=ce.class_id
+         WHERE ce.student_id=a.student_id AND teacher_class.teacher_id=$4 AND teacher_class.archived_at IS NULL
+       )))
+     ORDER BY a.attendance_date DESC, a.id DESC`,
     [student.id, from, to, teacherId]
   );
 
@@ -154,22 +196,37 @@ exports.exportCsv = asyncHandler(async (req, res) => {
   const [from, to] = dateBounds(req.query);
   const teacherId = req.user.role === 'teacher' ? req.user.id : null;
   const result = await pool.query(
-    `SELECT s.student_id AS student_code, s.full_name,
-            a.attendance_date, a.status
+    `SELECT s.student_id AS student_code, s.full_name, s.gender,
+            COALESCE(c.name, (
+              SELECT string_agg(DISTINCT fallback_class.name, ', ' ORDER BY fallback_class.name)
+              FROM class_enrollments fallback_enrollment
+              JOIN classes fallback_class ON fallback_class.id=fallback_enrollment.class_id
+              WHERE fallback_enrollment.student_id=a.student_id
+                AND fallback_class.archived_at IS NULL
+                AND ($3::bigint IS NULL OR fallback_class.teacher_id=$3)
+            )) AS class_name,
+            a.attendance_date, a.status, COALESCE(a.method, 'manual') AS method
      FROM attendance a
      JOIN students s ON s.id = a.student_id
      LEFT JOIN attendance_sessions ats ON ats.id=a.session_id
      LEFT JOIN classes c ON c.id=ats.class_id
      WHERE a.attendance_date BETWEEN $1::date AND $2::date
-       AND ($3::bigint IS NULL OR c.teacher_id=$3)
+       AND ($3::bigint IS NULL OR c.teacher_id=$3 OR (a.session_id IS NULL AND EXISTS (
+         SELECT 1 FROM class_enrollments ce
+         JOIN classes teacher_class ON teacher_class.id=ce.class_id
+         WHERE ce.student_id=a.student_id AND teacher_class.teacher_id=$3 AND teacher_class.archived_at IS NULL
+       )))
      ORDER BY a.attendance_date, s.full_name`,
     [from, to, teacherId]
   );
   const csv = toCsv(result.rows, [
     { key: 'student_code', label: 'Student ID' },
     { key: 'full_name', label: 'Full Name' },
+    { key: 'gender', label: 'Gender' },
+    { key: 'class_name', label: 'Class' },
     { key: 'attendance_date', label: 'Date' },
-    { key: 'status', label: 'Status' }
+    { key: 'status', label: 'Status' },
+    { key: 'method', label: 'Method' }
   ]);
   res.set({
     'Content-Type': 'text/csv; charset=utf-8',

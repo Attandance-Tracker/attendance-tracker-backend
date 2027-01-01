@@ -84,6 +84,12 @@ exports.setActive = asyncHandler(async (req, res) => {
   return res.json(user);
 });
 
+exports.remove = asyncHandler(async (req, res) => {
+  const deleted = await userService.deleteUser(req.params.id, req.user.id);
+  if (!deleted) return res.status(404).json({ error: 'User not found' });
+  return res.status(204).end();
+});
+
 exports.import = asyncHandler(async (req, res) => {
   const result = await userService.importUsers(req.body.rows, req.user.id);
   return res.json(result);

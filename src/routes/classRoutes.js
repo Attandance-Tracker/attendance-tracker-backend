@@ -39,6 +39,7 @@ router.get('/:id/students', authorize('admin', 'teacher'), id, query('membership
 router.get('/:id', authorize('admin', 'teacher', 'student'), id, validate, classController.get);
 router.post('/', authorize('admin', 'teacher'), classBody, classController.create);
 router.patch('/:id', authorize('admin', 'teacher'), id, patchBody, classController.update);
+router.delete('/:id/permanent', authorize('admin'), id, validate, classController.remove);
 router.delete('/:id', authorize('admin', 'teacher'), id, validate, classController.archive);
 
 module.exports = router;

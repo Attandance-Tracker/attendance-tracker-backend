@@ -5,6 +5,7 @@ exports.list = asyncHandler(async (req, res) => {
   const result = await studentService.listStudents({
     search: req.query.search, classId: req.query.class_id, membership: req.query.membership, isActive: req.query.is_active,
     page: Number(req.query.page || 1), limit: Number(req.query.limit || 100),
+    excludeStaff: req.query.exclude_staff === 'true',
     userId: req.user.role === 'student' ? req.user.id : null,
     teacherId: req.user.role === 'teacher' ? req.user.id : null
   });
@@ -25,11 +26,21 @@ exports.get = asyncHandler(async (req, res) => {
 });
 
 exports.create = asyncHandler(async (req, res) => {
-  const student = await studentService.createStudent(req.body);
+  const classId = req.body.class_id ? Number(req.body.class_id) : null;
+  if (req.user.role === 'teacher' && !classId) {
+    return res.status(400).json({ error: 'Choose one of your classes when adding a student.' });
+  }
+  const student = await studentService.createStudent(req.body, {
+    classId,
+    teacherId: req.user.role === 'teacher' ? req.user.id : null
+  });
   return res.status(201).json({ student });
 });
 
 exports.update = asyncHandler(async (req, res) => {
+  if (req.user.role === 'teacher' && !(await studentService.teacherCanViewStudent(req.user.id, req.params.id))) {
+    return res.status(403).json({ error: 'You can edit only students enrolled in your classes.' });
+  }
   const student = await studentService.updateStudent(req.params.id, req.body);
   if (!student) return res.status(404).json({ error: 'Student not found' });
   return res.json({ student });
