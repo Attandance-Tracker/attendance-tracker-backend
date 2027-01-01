@@ -11,6 +11,19 @@ const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:3000')
   .map((origin) => origin.trim())
   .filter(Boolean);
 
+function isSameHostDevelopmentFrontend(origin, requestHostname) {
+  if (process.env.NODE_ENV === 'production' || !requestHostname) return false;
+
+  try {
+    const parsedOrigin = new URL(origin);
+    return ['http:', 'https:'].includes(parsedOrigin.protocol)
+      && parsedOrigin.port === '5500'
+      && parsedOrigin.hostname.toLowerCase() === requestHostname.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
 function statusPage(connected) {
   const status = connected ? 'Connected' : 'Not connected';
   const database = connected
@@ -36,14 +49,22 @@ function statusPage(connected) {
 }
 
 app.use(helmet());
-app.use(cors({
+const corsOptions = {
   origin(origin, callback) {
     if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
     const error = new Error('Origin is not allowed by CORS');
     error.status = 403;
     return callback(error);
   }
-}));
+};
+
+app.use((req, res, next) => {
+  const origin = req.get('Origin');
+  if (origin && isSameHostDevelopmentFrontend(origin, req.hostname)) {
+    return cors({ origin })(req, res, next);
+  }
+  return cors(corsOptions)(req, res, next);
+});
 app.use(responseEnvelope);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false, limit: '100kb' }));

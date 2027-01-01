@@ -23,7 +23,7 @@ async function start() {
         throw new Error('Encrypted face records exist; set the original FACE_ENCRYPTION_KEY before starting the API.');
       }
     }
-    const server = app.listen(port, () => {
+    const server = app.listen(port, '0.0.0.0', () => {
       console.log(`Attendance Tracker API listening on port ${port}`);
       console.log(`Open http://localhost:${port} to check the connection.`);
     });

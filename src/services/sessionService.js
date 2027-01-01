@@ -71,6 +71,7 @@ async function listSessions(user, { status, classId, page = 1, limit = 100 }) {
   values.push(limit, (page - 1) * limit);
   const result = await pool.query(
     `SELECT a.id, a.class_id, a.start_time, a.end_time, a.late_after_minutes, a.methods_enabled,
+            a.end_time > NOW() AS is_before_end,
             a.require_geofence, a.status, c.name AS class_name, c.subject AS class_subject,
             jsonb_build_object('id', c.id, 'name', c.name, 'subject', c.subject, 'room', c.room) AS class
      FROM attendance_sessions a JOIN classes c ON c.id=a.class_id
@@ -85,6 +86,7 @@ async function getSession(user, id) {
   if (!session) return null;
   const result = await pool.query(
     `SELECT a.id, a.class_id, a.start_time, a.end_time, a.late_after_minutes, a.methods_enabled,
+            a.end_time > NOW() AS is_before_end,
             a.require_geofence, a.status, c.name AS class_name, c.subject AS class_subject,
             jsonb_build_object('id', c.id, 'name', c.name, 'subject', c.subject, 'room', c.room) AS class
      FROM attendance_sessions a JOIN classes c ON c.id=a.class_id WHERE a.id=$1`, [id]);
@@ -250,9 +252,12 @@ async function generateCode(user, id) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const active = await client.query('SELECT status, end_time FROM attendance_sessions WHERE id=$1 FOR UPDATE', [id]);
+    const active = await client.query(
+      'SELECT status, start_time <= NOW() AS has_started, end_time > NOW() AS is_before_end FROM attendance_sessions WHERE id=$1 FOR UPDATE', [id]
+    );
     if (active.rows[0]?.status !== 'open') fail('Open the session before generating a check-in code');
-    if (new Date(active.rows[0].end_time) <= new Date()) {
+    if (!active.rows[0].has_started) fail('This session has not started yet. Wait until its start time before generating a check-in code.', 409);
+    if (!active.rows[0].is_before_end) {
       fail('This session has ended. Close it and create a new session before generating a code.', 409);
     }
     let code;
@@ -284,8 +289,14 @@ async function generateCode(user, id) {
 async function rotateQr(user, id) {
   const session = await sessionAccessible(user, id);
   if (!session) return null;
-  const active = await pool.query("SELECT status FROM attendance_sessions WHERE id=$1", [id]);
-  if (active.rows[0].status !== 'open') fail('Open the session before generating a QR code');
+  const active = await pool.query(
+    'SELECT status, start_time <= NOW() AS has_started, end_time > NOW() AS is_before_end FROM attendance_sessions WHERE id=$1', [id]
+  );
+  if (active.rows[0]?.status !== 'open') fail('Open the session before generating a QR code');
+  if (!active.rows[0].has_started) fail('This session has not started yet. Wait until its start time before generating a QR code.', 409);
+  if (!active.rows[0].is_before_end) {
+    fail('This session has ended. Close it and start a new session before generating a QR code.', 409);
+  }
   const nonce = crypto.randomBytes(24).toString('base64url');
   const expiresAt = new Date(Date.now() + 60_000);
   const token = jwt.sign({ purpose: 'session-qr', session_id: Number(id), nonce }, requireSecret(), {
@@ -368,11 +379,13 @@ function publicCheckin(result, student) {
 async function storeCheckin(sessionId, studentId, method, userId, location = {}, faceMetadata = null, skipGeofence = false) {
   const result = await pool.query(
     `SELECT id, class_id, status, start_time, end_time, late_after_minutes, methods_enabled,
+            start_time <= NOW() AS has_started,
             end_time > NOW() AS is_before_end,
             NOW() > start_time + (late_after_minutes * INTERVAL '1 minute') AS is_late
      FROM attendance_sessions WHERE id=$1`, [sessionId]);
   const session = result.rows[0];
   if (!session || session.status !== 'open') fail('This attendance session is not open', 409);
+  if (!session.has_started) fail('Attendance cannot be recorded before the session start time.', 409, 'SESSION_NOT_STARTED');
   const requiredMethod = method === 'face_manual_confirm' ? 'face' : method;
   if (!session.methods_enabled.includes(requiredMethod)) fail('This attendance method is disabled for the session', 403);
   if (!(await enrolled(studentId, session.class_id))) fail('This student is not enrolled in this class', 403);

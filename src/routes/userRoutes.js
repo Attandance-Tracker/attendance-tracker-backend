@@ -17,5 +17,6 @@ router.get('/:id', userController.idValidators, userController.get);
 router.post('/', userController.createValidators, userController.create);
 router.put('/:id', userController.updateValidators, userController.update);
 router.patch('/:id', userController.statusValidators, userController.setActive);
+router.delete('/:id', userController.idValidators, userController.remove);
 
 module.exports = router;

@@ -51,10 +51,10 @@ The API listens on port `5000` by default. Open
 [http://localhost:5000](http://localhost:5000) or check
 [http://localhost:5000/api/health](http://localhost:5000/api/health).
 Configure `CORS_ORIGINS` with exact frontend origins, such as
-`http://localhost:5500,http://127.0.0.1:5500`. For LAN access, add the exact
-origin shown in the browser (including its port), for example
-`http://192.168.1.25:5500`. Restart the backend after changing this setting.
-Do not use a wildcard.
+`http://localhost:5500,http://127.0.0.1:5500`. In development, a frontend on
+port `5500` is also accepted when it uses the same hostname as the API, so a
+changing LAN address does not need a CORS edit. Production still requires exact
+origins in `CORS_ORIGINS`. Do not use a wildcard.
 
 The frontend API URL is set once in `frontend/js/config.js`.
 

@@ -22,8 +22,8 @@ router.get('/roster', authorize('admin'),
   query('limit').optional().isInt({ min: 1, max: 500 }),
   validate,
   faceController.roster);
-router.get('/status', authorize('admin', 'teacher', 'student'), query('student_id').optional().isInt({ min: 1 }), validate, faceController.status);
-router.post('/register', authorize('admin', 'teacher', 'student'),
+router.get('/status', authorize('admin', 'teacher'), query('student_id').optional().isInt({ min: 1 }), validate, faceController.status);
+router.post('/register', authorize('admin', 'teacher'),
   body('consent').custom((value) => value === true),
   body('model').equals('human-faceres'),
   body('photo_consent').optional().isBoolean(),
@@ -37,9 +37,8 @@ router.post('/calibrate', authorize('admin'),
   body('samples').isArray({ min: 2, max: 40 }),
   validate,
   faceController.calibrate);
-router.delete('/me', authorize('student'), faceController.removeMe);
 router.delete('/:studentId', authorize('admin'), param('studentId').isInt({ min: 1 }), validate, faceController.removeStudent);
-router.post('/challenges', authorize('admin', 'teacher', 'student'), body('session_id').isInt({ min: 1 }), validate, faceController.challenge);
+router.post('/challenges', authorize('admin', 'teacher'), body('session_id').isInt({ min: 1 }), validate, faceController.challenge);
 router.post('/kiosk/verify-pin', authorize('admin', 'teacher'), body('pin').isString().isLength({ min: 4, max: 64 }), validate, faceController.verifyKioskPin);
 
 module.exports = router;

@@ -17,7 +17,7 @@ router.use(authenticate);
 router.get('/', authorize('admin', 'teacher', 'student'),
   query('search').optional().isLength({ max: 120 }), query('class_id').optional().isInt({ min: 1 }),
   query('membership').optional().isIn(['enrolled', 'available']), query('is_active').optional().isIn(['true', 'false']), query('page').optional().isInt({ min: 1 }),
-  query('limit').optional().isInt({ min: 1, max: 500 }), validateRequest, studentController.list);
+  query('limit').optional().isInt({ min: 1, max: 500 }), query('exclude_staff').optional().isIn(['true', 'false']), validateRequest, studentController.list);
 router.get('/:id/photo', authorize('admin', 'teacher', 'student'), studentIdValidator, validateRequest, studentPhotoController.read);
 router.put('/:id/photo', authorize('admin', 'teacher', 'student'),
   studentIdValidator,
@@ -27,8 +27,10 @@ router.put('/:id/photo', authorize('admin', 'teacher', 'student'),
   studentPhotoController.update);
 router.delete('/:id/photo', authorize('admin', 'teacher', 'student'), studentIdValidator, validateRequest, studentPhotoController.remove);
 router.get('/:id', authorize('admin', 'teacher', 'student'), studentIdValidator, validateRequest, studentController.get);
-router.post('/', authorize('admin'), createStudentValidator, validateRequest, studentController.create);
-router.put('/:id', authorize('admin'), updateStudentValidator, validateRequest, studentController.update);
+router.post('/', authorize('admin', 'teacher'),
+  body('class_id').optional({ values: 'falsy' }).isInt({ min: 1 }),
+  createStudentValidator, validateRequest, studentController.create);
+router.put('/:id', authorize('admin', 'teacher'), updateStudentValidator, validateRequest, studentController.update);
 router.delete('/:id', authorize('admin'), studentIdValidator, validateRequest, studentController.remove);
 
 module.exports = router;
