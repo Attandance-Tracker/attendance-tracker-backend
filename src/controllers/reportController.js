@@ -46,11 +46,21 @@ exports.summary = asyncHandler(async (req, res) => {
                    (COUNT(a.id) - COUNT(a.id) FILTER (WHERE a.status = 'Excused')), 2)::float8
             END AS attendance_rate
      FROM students s
+     LEFT JOIN users u ON u.id = s.user_id
      LEFT JOIN attendance a ON a.student_id = s.id
        AND a.attendance_date BETWEEN $1::date AND $2::date
        AND ($3::bigint IS NULL OR EXISTS (SELECT 1 FROM attendance_sessions ats JOIN classes ac ON ac.id=ats.class_id WHERE ats.id=a.session_id AND ac.teacher_id=$3)
          OR (a.session_id IS NULL AND EXISTS (SELECT 1 FROM class_enrollments ce2 JOIN classes ac2 ON ac2.id=ce2.class_id WHERE ce2.student_id=a.student_id AND ac2.teacher_id=$3 AND ac2.archived_at IS NULL)))
-     WHERE $3::bigint IS NULL OR EXISTS (SELECT 1 FROM class_enrollments ce JOIN classes c ON c.id=ce.class_id WHERE ce.student_id=s.id AND c.teacher_id=$3 AND c.archived_at IS NULL)
+     WHERE (u.id IS NULL OR u.role = 'student')
+       AND s.student_id NOT ILIKE 'TEACH-%'
+       AND s.student_id NOT ILIKE 'STAFF-%'
+       AND s.student_id NOT ILIKE 'TCH-%'
+       AND NOT EXISTS (
+         SELECT 1 FROM teachers t
+         WHERE t.user_id = s.user_id
+            OR (s.email IS NOT NULL AND LOWER(t.email) = LOWER(s.email))
+       )
+       AND ($3::bigint IS NULL OR EXISTS (SELECT 1 FROM class_enrollments ce JOIN classes c ON c.id=ce.class_id WHERE ce.student_id=s.id AND c.teacher_id=$3 AND c.archived_at IS NULL))
      GROUP BY s.id
      ORDER BY s.full_name`,
     [from, to, teacherId]

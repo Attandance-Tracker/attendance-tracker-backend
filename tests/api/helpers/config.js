@@ -1,7 +1,6 @@
 'use strict';
 
-const path = require('node:path');
-require('dotenv').config({ path: path.join(__dirname, '..', '..', '..', '.env.test') });
+require('../../../scripts/load-test-env');
 
 const database = process.env.DB_NAME || '';
 if (!/^[a-z0-9_]+_test$/i.test(database)) throw new Error('API tests refuse any database not ending in _test.');

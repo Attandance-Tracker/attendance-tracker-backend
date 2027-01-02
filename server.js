@@ -3,6 +3,7 @@ require('dotenv').config();
 const app = require('./src/app');
 const pool = require('./src/config/database');
 const faceCrypto = require('./src/services/faceCrypto');
+const sessionService = require('./src/services/sessionService');
 
 const port = Number(process.env.PORT) || 5000;
 
@@ -28,7 +29,13 @@ async function start() {
       console.log(`Open http://localhost:${port} to check the connection.`);
     });
 
+    const autoAdvanceInterval = setInterval(() => {
+      sessionService.autoAdvanceExpiredSessions().catch(() => {});
+    }, 15_000);
+    autoAdvanceInterval.unref();
+
     server.on('error', (error) => {
+      clearInterval(autoAdvanceInterval);
       if (error.code === 'EADDRINUSE') {
         console.error(`Port ${port} is already in use.`);
         console.error('Stop the existing server, or set PORT in .env to another port.');
@@ -41,6 +48,7 @@ async function start() {
     });
 
     async function shutdown() {
+      clearInterval(autoAdvanceInterval);
       server.close(async () => {
         await pool.end();
         process.exit(0);

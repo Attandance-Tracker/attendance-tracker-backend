@@ -502,7 +502,35 @@
       "response": []
     },
     {
-      "name": "13 GET /api/audit-logs",
+      "name": "13 DELETE /api/audit-logs",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{apiUrl}}/audit-logs",
+          "host": [
+            "{{apiUrl}}"
+          ],
+          "path": [
+            "audit-logs"
+          ],
+          "query": []
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "14 GET /api/audit-logs",
       "request": {
         "method": "GET",
         "header": [],
@@ -530,7 +558,36 @@
       "response": []
     },
     {
-      "name": "14 POST /api/auth/forgot-password",
+      "name": "15 DELETE /api/audit-logs/:id",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{apiUrl}}/audit-logs/{{id}}",
+          "host": [
+            "{{apiUrl}}"
+          ],
+          "path": [
+            "audit-logs",
+            "{{id}}"
+          ],
+          "query": []
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "16 POST /api/auth/forgot-password",
       "request": {
         "method": "POST",
         "header": [
@@ -565,7 +622,7 @@
       "response": []
     },
     {
-      "name": "15 POST /api/auth/login",
+      "name": "17 POST /api/auth/login",
       "request": {
         "method": "POST",
         "header": [
@@ -600,7 +657,7 @@
       "response": []
     },
     {
-      "name": "16 POST /api/auth/logout",
+      "name": "18 POST /api/auth/logout",
       "request": {
         "method": "POST",
         "header": [
@@ -642,7 +699,7 @@
       "response": []
     },
     {
-      "name": "17 GET /api/auth/me",
+      "name": "19 GET /api/auth/me",
       "request": {
         "method": "GET",
         "header": [],
@@ -671,7 +728,7 @@
       "response": []
     },
     {
-      "name": "18 PATCH /api/auth/me",
+      "name": "20 PATCH /api/auth/me",
       "request": {
         "method": "PATCH",
         "header": [
@@ -713,7 +770,7 @@
       "response": []
     },
     {
-      "name": "19 DELETE /api/auth/me/avatar",
+      "name": "21 DELETE /api/auth/me/avatar",
       "request": {
         "method": "DELETE",
         "header": [],
@@ -743,7 +800,7 @@
       "response": []
     },
     {
-      "name": "20 GET /api/auth/me/avatar",
+      "name": "22 GET /api/auth/me/avatar",
       "request": {
         "method": "GET",
         "header": [],
@@ -773,7 +830,7 @@
       "response": []
     },
     {
-      "name": "21 PUT /api/auth/me/avatar",
+      "name": "23 PUT /api/auth/me/avatar",
       "request": {
         "method": "PUT",
         "header": [
@@ -812,7 +869,7 @@
       "response": []
     },
     {
-      "name": "22 PUT /api/auth/me/password",
+      "name": "24 PUT /api/auth/me/password",
       "request": {
         "method": "PUT",
         "header": [
@@ -855,7 +912,7 @@
       "response": []
     },
     {
-      "name": "23 POST /api/auth/refresh",
+      "name": "25 POST /api/auth/refresh",
       "request": {
         "method": "POST",
         "header": [
@@ -890,7 +947,7 @@
       "response": []
     },
     {
-      "name": "24 POST /api/auth/reset-password",
+      "name": "26 POST /api/auth/reset-password",
       "request": {
         "method": "POST",
         "header": [
@@ -925,7 +982,7 @@
       "response": []
     },
     {
-      "name": "25 GET /api/classes",
+      "name": "27 GET /api/classes",
       "request": {
         "method": "GET",
         "header": [],
@@ -953,7 +1010,7 @@
       "response": []
     },
     {
-      "name": "26 POST /api/classes",
+      "name": "28 POST /api/classes",
       "request": {
         "method": "POST",
         "header": [
@@ -994,7 +1051,7 @@
       "response": []
     },
     {
-      "name": "27 DELETE /api/classes/:id",
+      "name": "29 DELETE /api/classes/:id",
       "request": {
         "method": "DELETE",
         "header": [],
@@ -1023,7 +1080,7 @@
       "response": []
     },
     {
-      "name": "28 GET /api/classes/:id",
+      "name": "30 GET /api/classes/:id",
       "request": {
         "method": "GET",
         "header": [],
@@ -1052,7 +1109,7 @@
       "response": []
     },
     {
-      "name": "29 PATCH /api/classes/:id",
+      "name": "31 PATCH /api/classes/:id",
       "request": {
         "method": "PATCH",
         "header": [
@@ -1094,7 +1151,37 @@
       "response": []
     },
     {
-      "name": "30 GET /api/classes/:id/students",
+      "name": "32 DELETE /api/classes/:id/permanent",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{teacherToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{apiUrl}}/classes/{{id}}/permanent",
+          "host": [
+            "{{apiUrl}}"
+          ],
+          "path": [
+            "classes",
+            "{{id}}",
+            "permanent"
+          ],
+          "query": []
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "33 GET /api/classes/:id/students",
       "request": {
         "method": "GET",
         "header": [],
@@ -1124,7 +1211,7 @@
       "response": []
     },
     {
-      "name": "31 GET /api/dashboard",
+      "name": "34 GET /api/dashboard",
       "request": {
         "method": "GET",
         "header": [],
@@ -1152,7 +1239,7 @@
       "response": []
     },
     {
-      "name": "32 GET /api/enrollments",
+      "name": "35 GET /api/enrollments",
       "request": {
         "method": "GET",
         "header": [],
@@ -1180,7 +1267,7 @@
       "response": []
     },
     {
-      "name": "33 POST /api/enrollments",
+      "name": "36 POST /api/enrollments",
       "request": {
         "method": "POST",
         "header": [
@@ -1221,7 +1308,7 @@
       "response": []
     },
     {
-      "name": "34 DELETE /api/enrollments/:classId/:studentId",
+      "name": "37 DELETE /api/enrollments/:classId/:studentId",
       "request": {
         "method": "DELETE",
         "header": [],
@@ -1251,7 +1338,7 @@
       "response": []
     },
     {
-      "name": "35 POST /api/enrollments/import",
+      "name": "38 POST /api/enrollments/import",
       "request": {
         "method": "POST",
         "header": [
@@ -1293,7 +1380,7 @@
       "response": []
     },
     {
-      "name": "36 DELETE /api/face/:studentId",
+      "name": "39 DELETE /api/face/:studentId",
       "request": {
         "method": "DELETE",
         "header": [],
@@ -1322,7 +1409,7 @@
       "response": []
     },
     {
-      "name": "37 POST /api/face/calibrate",
+      "name": "40 POST /api/face/calibrate",
       "request": {
         "method": "POST",
         "header": [
@@ -1364,7 +1451,7 @@
       "response": []
     },
     {
-      "name": "38 POST /api/face/challenges",
+      "name": "41 POST /api/face/challenges",
       "request": {
         "method": "POST",
         "header": [
@@ -1406,7 +1493,7 @@
       "response": []
     },
     {
-      "name": "39 POST /api/face/kiosk/verify-pin",
+      "name": "42 POST /api/face/kiosk/verify-pin",
       "request": {
         "method": "POST",
         "header": [
@@ -1449,36 +1536,7 @@
       "response": []
     },
     {
-      "name": "40 DELETE /api/face/me",
-      "request": {
-        "method": "DELETE",
-        "header": [],
-        "auth": {
-          "type": "bearer",
-          "bearer": [
-            {
-              "key": "token",
-              "value": "{{token}}",
-              "type": "string"
-            }
-          ]
-        },
-        "url": {
-          "raw": "{{apiUrl}}/face/me",
-          "host": [
-            "{{apiUrl}}"
-          ],
-          "path": [
-            "face",
-            "me"
-          ],
-          "query": []
-        }
-      },
-      "response": []
-    },
-    {
-      "name": "41 POST /api/face/register",
+      "name": "43 POST /api/face/register",
       "request": {
         "method": "POST",
         "header": [
@@ -1520,7 +1578,7 @@
       "response": []
     },
     {
-      "name": "42 GET /api/face/roster",
+      "name": "44 GET /api/face/roster",
       "request": {
         "method": "GET",
         "header": [],
@@ -1549,7 +1607,7 @@
       "response": []
     },
     {
-      "name": "43 GET /api/face/status",
+      "name": "45 GET /api/face/status",
       "request": {
         "method": "GET",
         "header": [],
@@ -1578,7 +1636,7 @@
       "response": []
     },
     {
-      "name": "44 GET /api/face/summary",
+      "name": "46 GET /api/face/summary",
       "request": {
         "method": "GET",
         "header": [],
@@ -1607,7 +1665,7 @@
       "response": []
     },
     {
-      "name": "45 GET /api/health",
+      "name": "47 GET /api/health",
       "request": {
         "method": "GET",
         "header": [],
@@ -1635,7 +1693,7 @@
       "response": []
     },
     {
-      "name": "46 GET /api/leave",
+      "name": "48 GET /api/leave",
       "request": {
         "method": "GET",
         "header": [],
@@ -1663,7 +1721,7 @@
       "response": []
     },
     {
-      "name": "47 POST /api/leave",
+      "name": "49 POST /api/leave",
       "request": {
         "method": "POST",
         "header": [
@@ -1704,7 +1762,7 @@
       "response": []
     },
     {
-      "name": "48 DELETE /api/leave/:id",
+      "name": "50 DELETE /api/leave/:id",
       "request": {
         "method": "DELETE",
         "header": [],
@@ -1733,7 +1791,7 @@
       "response": []
     },
     {
-      "name": "49 PATCH /api/leave/:id/:decision",
+      "name": "51 PATCH /api/leave/:id/:decision",
       "request": {
         "method": "PATCH",
         "header": [
@@ -1776,7 +1834,7 @@
       "response": []
     },
     {
-      "name": "50 GET /api/leave/:id/attachment",
+      "name": "52 GET /api/leave/:id/attachment",
       "request": {
         "method": "GET",
         "header": [],
@@ -1806,7 +1864,7 @@
       "response": []
     },
     {
-      "name": "51 PUT /api/leave/:id/attachment",
+      "name": "53 PUT /api/leave/:id/attachment",
       "request": {
         "method": "PUT",
         "header": [
@@ -1849,7 +1907,7 @@
       "response": []
     },
     {
-      "name": "52 GET /api/notifications",
+      "name": "54 GET /api/notifications",
       "request": {
         "method": "GET",
         "header": [],
@@ -1877,7 +1935,7 @@
       "response": []
     },
     {
-      "name": "53 DELETE /api/notifications/:id",
+      "name": "55 DELETE /api/notifications/:id",
       "request": {
         "method": "DELETE",
         "header": [],
@@ -1906,7 +1964,7 @@
       "response": []
     },
     {
-      "name": "54 PATCH /api/notifications/:id/read",
+      "name": "56 PATCH /api/notifications/:id/read",
       "request": {
         "method": "PATCH",
         "header": [
@@ -1945,7 +2003,7 @@
       "response": []
     },
     {
-      "name": "55 PATCH /api/notifications/read-all",
+      "name": "57 PATCH /api/notifications/read-all",
       "request": {
         "method": "PATCH",
         "header": [
@@ -1983,7 +2041,7 @@
       "response": []
     },
     {
-      "name": "56 GET /api/reports",
+      "name": "58 GET /api/reports",
       "request": {
         "method": "GET",
         "header": [],
@@ -2011,7 +2069,7 @@
       "response": []
     },
     {
-      "name": "57 GET /api/reports/export",
+      "name": "59 GET /api/reports/export",
       "request": {
         "method": "GET",
         "header": [],
@@ -2040,7 +2098,7 @@
       "response": []
     },
     {
-      "name": "58 GET /api/reports/monthly-sheet",
+      "name": "60 GET /api/reports/monthly-sheet",
       "request": {
         "method": "GET",
         "header": [],
@@ -2069,7 +2127,7 @@
       "response": []
     },
     {
-      "name": "59 GET /api/reports/student-dashboard",
+      "name": "61 GET /api/reports/student-dashboard",
       "request": {
         "method": "GET",
         "header": [],
@@ -2098,7 +2156,7 @@
       "response": []
     },
     {
-      "name": "60 GET /api/reports/student/:id",
+      "name": "62 GET /api/reports/student/:id",
       "request": {
         "method": "GET",
         "header": [],
@@ -2128,7 +2186,7 @@
       "response": []
     },
     {
-      "name": "61 GET /api/sessions",
+      "name": "63 GET /api/sessions",
       "request": {
         "method": "GET",
         "header": [],
@@ -2156,7 +2214,7 @@
       "response": []
     },
     {
-      "name": "62 POST /api/sessions",
+      "name": "64 POST /api/sessions",
       "request": {
         "method": "POST",
         "header": [
@@ -2197,7 +2255,7 @@
       "response": []
     },
     {
-      "name": "63 GET /api/sessions/:id",
+      "name": "65 GET /api/sessions/:id",
       "request": {
         "method": "GET",
         "header": [],
@@ -2226,7 +2284,7 @@
       "response": []
     },
     {
-      "name": "64 PATCH /api/sessions/:id",
+      "name": "66 PATCH /api/sessions/:id",
       "request": {
         "method": "PATCH",
         "header": [
@@ -2268,7 +2326,7 @@
       "response": []
     },
     {
-      "name": "65 POST /api/sessions/:id/close",
+      "name": "67 POST /api/sessions/:id/close",
       "request": {
         "method": "POST",
         "header": [
@@ -2311,7 +2369,7 @@
       "response": []
     },
     {
-      "name": "66 POST /api/sessions/:id/end",
+      "name": "68 POST /api/sessions/:id/end",
       "request": {
         "method": "POST",
         "header": [
@@ -2354,7 +2412,7 @@
       "response": []
     },
     {
-      "name": "67 POST /api/sessions/:id/generate-code",
+      "name": "69 POST /api/sessions/:id/generate-code",
       "request": {
         "method": "POST",
         "header": [
@@ -2397,7 +2455,7 @@
       "response": []
     },
     {
-      "name": "68 GET /api/sessions/:id/roster",
+      "name": "70 GET /api/sessions/:id/roster",
       "request": {
         "method": "GET",
         "header": [],
@@ -2427,7 +2485,7 @@
       "response": []
     },
     {
-      "name": "69 POST /api/sessions/:id/rotate-qr",
+      "name": "71 POST /api/sessions/:id/rotate-qr",
       "request": {
         "method": "POST",
         "header": [
@@ -2470,7 +2528,7 @@
       "response": []
     },
     {
-      "name": "70 POST /api/sessions/:id/start",
+      "name": "72 POST /api/sessions/:id/start",
       "request": {
         "method": "POST",
         "header": [
@@ -2513,7 +2571,7 @@
       "response": []
     },
     {
-      "name": "71 GET /api/settings",
+      "name": "73 GET /api/settings",
       "request": {
         "method": "GET",
         "header": [],
@@ -2541,7 +2599,7 @@
       "response": []
     },
     {
-      "name": "72 PUT /api/settings",
+      "name": "74 PUT /api/settings",
       "request": {
         "method": "PUT",
         "header": [
@@ -2582,7 +2640,7 @@
       "response": []
     },
     {
-      "name": "73 GET /api/settings/holidays",
+      "name": "75 GET /api/settings/holidays",
       "request": {
         "method": "GET",
         "header": [],
@@ -2611,7 +2669,7 @@
       "response": []
     },
     {
-      "name": "74 POST /api/settings/holidays",
+      "name": "76 POST /api/settings/holidays",
       "request": {
         "method": "POST",
         "header": [
@@ -2653,7 +2711,7 @@
       "response": []
     },
     {
-      "name": "75 DELETE /api/settings/holidays/:date",
+      "name": "77 DELETE /api/settings/holidays/:date",
       "request": {
         "method": "DELETE",
         "header": [],
@@ -2683,7 +2741,7 @@
       "response": []
     },
     {
-      "name": "76 PUT /api/settings/holidays/:date",
+      "name": "78 PUT /api/settings/holidays/:date",
       "request": {
         "method": "PUT",
         "header": [
@@ -2726,7 +2784,7 @@
       "response": []
     },
     {
-      "name": "77 POST /api/settings/holidays/import",
+      "name": "79 POST /api/settings/holidays/import",
       "request": {
         "method": "POST",
         "header": [
@@ -2769,7 +2827,7 @@
       "response": []
     },
     {
-      "name": "78 GET /api/students",
+      "name": "80 GET /api/students",
       "request": {
         "method": "GET",
         "header": [],
@@ -2797,7 +2855,7 @@
       "response": []
     },
     {
-      "name": "79 POST /api/students",
+      "name": "81 POST /api/students",
       "request": {
         "method": "POST",
         "header": [
@@ -2838,7 +2896,7 @@
       "response": []
     },
     {
-      "name": "80 DELETE /api/students/:id",
+      "name": "82 DELETE /api/students/:id",
       "request": {
         "method": "DELETE",
         "header": [],
@@ -2867,7 +2925,7 @@
       "response": []
     },
     {
-      "name": "81 GET /api/students/:id",
+      "name": "83 GET /api/students/:id",
       "request": {
         "method": "GET",
         "header": [],
@@ -2896,7 +2954,7 @@
       "response": []
     },
     {
-      "name": "82 PUT /api/students/:id",
+      "name": "84 PUT /api/students/:id",
       "request": {
         "method": "PUT",
         "header": [
@@ -2938,7 +2996,196 @@
       "response": []
     },
     {
-      "name": "83 GET /api/users",
+      "name": "85 DELETE /api/students/:id/photo",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{apiUrl}}/students/{{id}}/photo",
+          "host": [
+            "{{apiUrl}}"
+          ],
+          "path": [
+            "students",
+            "{{id}}",
+            "photo"
+          ],
+          "query": []
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "86 GET /api/students/:id/photo",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{apiUrl}}/students/{{id}}/photo",
+          "host": [
+            "{{apiUrl}}"
+          ],
+          "path": [
+            "students",
+            "{{id}}",
+            "photo"
+          ],
+          "query": []
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "87 PUT /api/students/:id/photo",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "name": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "name": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{apiUrl}}/students/{{id}}/photo",
+          "host": [
+            "{{apiUrl}}"
+          ],
+          "path": [
+            "students",
+            "{{id}}",
+            "photo"
+          ],
+          "query": []
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "88 GET /api/teachers",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{apiUrl}}/teachers",
+          "host": [
+            "{{apiUrl}}"
+          ],
+          "path": [
+            "teachers"
+          ],
+          "query": []
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "89 GET /api/teachers/:id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{apiUrl}}/teachers/{{id}}",
+          "host": [
+            "{{apiUrl}}"
+          ],
+          "path": [
+            "teachers",
+            "{{id}}"
+          ],
+          "query": []
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "90 GET /api/teachers/me",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{teacherToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{apiUrl}}/teachers/me",
+          "host": [
+            "{{apiUrl}}"
+          ],
+          "path": [
+            "teachers",
+            "me"
+          ],
+          "query": []
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "91 GET /api/users",
       "request": {
         "method": "GET",
         "header": [],
@@ -2966,7 +3213,7 @@
       "response": []
     },
     {
-      "name": "84 POST /api/users",
+      "name": "92 POST /api/users",
       "request": {
         "method": "POST",
         "header": [
@@ -3007,7 +3254,36 @@
       "response": []
     },
     {
-      "name": "85 GET /api/users/:id",
+      "name": "93 DELETE /api/users/:id",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{apiUrl}}/users/{{id}}",
+          "host": [
+            "{{apiUrl}}"
+          ],
+          "path": [
+            "users",
+            "{{id}}"
+          ],
+          "query": []
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "94 GET /api/users/:id",
       "request": {
         "method": "GET",
         "header": [],
@@ -3036,7 +3312,7 @@
       "response": []
     },
     {
-      "name": "86 PATCH /api/users/:id",
+      "name": "95 PATCH /api/users/:id",
       "request": {
         "method": "PATCH",
         "header": [
@@ -3078,7 +3354,7 @@
       "response": []
     },
     {
-      "name": "87 PUT /api/users/:id",
+      "name": "96 PUT /api/users/:id",
       "request": {
         "method": "PUT",
         "header": [
@@ -3120,7 +3396,37 @@
       "response": []
     },
     {
-      "name": "88 POST /api/users/import",
+      "name": "97 GET /api/users/:id/avatar",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{apiUrl}}/users/{{id}}/avatar",
+          "host": [
+            "{{apiUrl}}"
+          ],
+          "path": [
+            "users",
+            "{{id}}",
+            "avatar"
+          ],
+          "query": []
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "98 POST /api/users/import",
       "request": {
         "method": "POST",
         "header": [

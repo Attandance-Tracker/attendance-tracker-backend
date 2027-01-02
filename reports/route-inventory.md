@@ -16,7 +16,9 @@ Generated from the Express router stack. “Implemented route” means a control
 | GET | `/api/attendance/history` | Admin, teacher, student (records role-scoped) | Implemented route | student_id, session_id, from, to, status, page, limit | JSON response envelope: { success: true, data } or { success: false, error } |
 | POST | `/api/attendance/manual` | Admin, teacher | Implemented route | { "session_id": "{{sessionId}}", "records": [{ "student_id": "{{studentId}}", "status": "P", "note": "TEST_manual" }] } | { records } |
 | GET | `/api/attendance/student-qr` | Student | Implemented route | — | JSON response envelope: { success: true, data } or { success: false, error } |
+| DELETE | `/api/audit-logs` | Admin | Implemented route | — | 204 No Content (expected) |
 | GET | `/api/audit-logs` | Admin | Implemented route | page, limit, from, to | JSON response envelope: { success: true, data } or { success: false, error } |
+| DELETE | `/api/audit-logs/:id` | Admin | Implemented route | — | 204 No Content (expected) |
 | POST | `/api/auth/forgot-password` | Public | Stub (503) | { "email": "{{email}}" } | 503 stub: { error } |
 | POST | `/api/auth/login` | Public | Implemented route | { "username": "{{username}}", "password": "{{password}}" } | { success: true, data: { token, refresh_token, user } } |
 | POST | `/api/auth/logout` | Authenticated user | Implemented route | { "refresh_token": "{{refreshToken}}" } | 204 No Content (expected) |
@@ -33,6 +35,7 @@ Generated from the Express router stack. “Implemented route” means a control
 | DELETE | `/api/classes/:id` | Admin, assigned teacher | Implemented route | — | 204 No Content (expected) |
 | GET | `/api/classes/:id` | Admin, teacher (own classes), student (enrolled classes) | Implemented route | — | JSON response envelope: { success: true, data } or { success: false, error } |
 | PATCH | `/api/classes/:id` | Admin, assigned teacher | Implemented route | { "room": "TEST_Room" } | JSON response envelope: { success: true, data } or { success: false, error } |
+| DELETE | `/api/classes/:id/permanent` | Admin, assigned teacher | Implemented route | — | 204 No Content (expected) |
 | GET | `/api/classes/:id/students` | Admin, assigned teacher | Implemented route | — | JSON response envelope: { success: true, data } or { success: false, error } |
 | GET | `/api/dashboard` | Admin, teacher (own classes) | Implemented route | date | JSON response envelope: { success: true, data } or { success: false, error } |
 | GET | `/api/enrollments` | Admin, teacher (class ownership enforced) | Implemented route | — | JSON response envelope: { success: true, data } or { success: false, error } |
@@ -43,7 +46,6 @@ Generated from the Express router stack. “Implemented route” means a control
 | POST | `/api/face/calibrate` | Admin | Implemented route | { "class_id": "{{classId}}", "samples": [{ "student_id": "{{studentId}}", "embedding": [1024 normalized finite numbers] }, { "student_id": "{{studentId}}", "embedding": [1024 normalized finite numbers] }] } | { sample_count, scores, same_scores, different_scores, suggested_threshold, false_matches } |
 | POST | `/api/face/challenges` | Admin, teacher, student | Implemented route | { "session_id": "{{sessionId}}" } | JSON response envelope: { success: true, data } or { success: false, error } |
 | POST | `/api/face/kiosk/verify-pin` | Admin, teacher | Implemented route | { "pin": "{{kioskPin}}" } | JSON response envelope: { success: true, data } or { success: false, error } |
-| DELETE | `/api/face/me` | Student (own data) | Implemented route | — | 204 No Content (expected) |
 | POST | `/api/face/register` | Admin, teacher, student | Implemented route | { "consent": true, "student_id": "{{studentId}}", "model": "human-faceres", "samples": [{ "embedding": [1024 normalized finite numbers], "quality": {} }, { "embedding": [1024 normalized finite numbers], "quality": {} }, { "embedding": [1024 normalized finite numbers], "quality": {} }] } | JSON response envelope: { success: true, data } or { success: false, error } |
 | GET | `/api/face/roster` | Admin | Implemented route | search, class_id, is_active, face_status, page, limit | JSON response envelope: { success: true, data } or { success: false, error } |
 | GET | `/api/face/status` | Admin, teacher, student | Implemented route | student_id | JSON response envelope: { success: true, data } or { success: false, error } |
@@ -86,9 +88,17 @@ Generated from the Express router stack. “Implemented route” means a control
 | DELETE | `/api/students/:id` | Admin | Implemented route | — | 204 No Content (expected) |
 | GET | `/api/students/:id` | Admin, teacher, student (own detail enforced) | Implemented route | — | JSON response envelope: { success: true, data } or { success: false, error } |
 | PUT | `/api/students/:id` | Admin | Implemented route | {} | JSON response envelope: { success: true, data } or { success: false, error } |
+| DELETE | `/api/students/:id/photo` | Admin | Implemented route | — | 204 No Content (expected) |
+| GET | `/api/students/:id/photo` | Admin, teacher, student (own detail enforced) | Implemented route | — | JSON response envelope: { success: true, data } or { success: false, error } |
+| PUT | `/api/students/:id/photo` | Admin | Implemented route | {} | JSON response envelope: { success: true, data } or { success: false, error } |
+| GET | `/api/teachers` | Admin | Implemented route | search, page, limit | { items, total, page, limit, total_pages } |
+| GET | `/api/teachers/:id` | Admin, teacher (own profile enforced) | Implemented route | — | { teacher } |
+| GET | `/api/teachers/me` | Teacher (own profile) | Implemented route | — | { teacher } |
 | GET | `/api/users` | Admin | Implemented route | search, page, limit (plus role/status or class filters where supported) | JSON response envelope: { success: true, data } or { success: false, error } |
 | POST | `/api/users` | Admin | Implemented route | { "full_name": "TEST_User", "email": "test-new@example.invalid", "password": "TEST_password_1234", "role": "teacher" } | JSON response envelope: { success: true, data } or { success: false, error } |
+| DELETE | `/api/users/:id` | Admin | Implemented route | — | 204 No Content (expected) |
 | GET | `/api/users/:id` | Admin | Implemented route | — | JSON response envelope: { success: true, data } or { success: false, error } |
 | PATCH | `/api/users/:id` | Admin | Implemented route | { "is_active": false } | JSON response envelope: { success: true, data } or { success: false, error } |
 | PUT | `/api/users/:id` | Admin | Implemented route | { "full_name": "TEST_User_Updated" } | JSON response envelope: { success: true, data } or { success: false, error } |
+| GET | `/api/users/:id/avatar` | Admin | Implemented route | — | JSON response envelope: { success: true, data } or { success: false, error } |
 | POST | `/api/users/import` | Admin | Implemented route | { "rows": [{ "full_name": "TEST_User", "email": "test-import@example.invalid", "password": "TEST_password_1234", "role": "teacher" }] } | JSON response envelope: { success: true, data } or { success: false, error } |

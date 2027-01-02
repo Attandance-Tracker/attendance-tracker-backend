@@ -1,5 +1,6 @@
 const pool = require('../config/database');
 const { writeAudit } = require('./auditService');
+const { notifyUsers } = require('./notificationService');
 
 function fail(message, status = 400) {
   throw Object.assign(new Error(message), { status });
@@ -32,7 +33,7 @@ async function listClasses(user, { search, page = 1, limit = 25 }) {
   const result = await pool.query(
     `SELECT c.id, c.name, c.subject, c.room, c.term, c.schedule, c.teacher_id,
             c.created_at, c.updated_at,
-            CASE WHEN u.id IS NULL THEN NULL ELSE jsonb_build_object('id', u.id, 'full_name', u.full_name, 'email', u.email) END AS teacher,
+            CASE WHEN u.id IS NULL THEN NULL ELSE jsonb_build_object('id', u.id, 'full_name', u.full_name, 'email', u.email, 'avatar_url', CASE WHEN u.avatar_path IS NOT NULL THEN '/users/' || u.id || '/avatar' ELSE NULL END) END AS teacher,
             (SELECT COUNT(*)::int FROM class_enrollments ce WHERE ce.class_id = c.id) AS student_count
      FROM classes c LEFT JOIN users u ON u.id = c.teacher_id
      ${clause} ORDER BY c.term DESC, c.name
@@ -46,7 +47,7 @@ async function getClass(id, user = null) {
   const result = await pool.query(
     `SELECT c.id, c.name, c.subject, c.room, c.term, c.schedule, c.teacher_id, c.archived_at,
             c.created_at, c.updated_at,
-            CASE WHEN u.id IS NULL THEN NULL ELSE jsonb_build_object('id', u.id, 'full_name', u.full_name, 'email', u.email) END AS teacher,
+            CASE WHEN u.id IS NULL THEN NULL ELSE jsonb_build_object('id', u.id, 'full_name', u.full_name, 'email', u.email, 'avatar_url', CASE WHEN u.avatar_path IS NOT NULL THEN '/users/' || u.id || '/avatar' ELSE NULL END) END AS teacher,
             (SELECT COUNT(*)::int FROM class_enrollments ce WHERE ce.class_id = c.id) AS student_count
      FROM classes c LEFT JOIN users u ON u.id = c.teacher_id WHERE c.id = $1`, [id]);
   const item = result.rows[0];
@@ -140,19 +141,29 @@ async function listClassStudents(user, classId, { membership = 'enrolled', searc
   if (user.role === 'student') fail('You do not have permission to manage class rosters', 403);
   if (!(await canManageClass(user, classId))) fail('You do not have permission to manage this class', 403);
   const values = [classId];
-  const conditions = [];
-  if (membership === 'available') conditions.push('ce.student_id IS NULL');
-  else conditions.push('ce.student_id IS NOT NULL');
+  const conditions = [
+    "(u.id IS NULL OR u.role = 'student')",
+    "s.student_id NOT ILIKE 'TEACH-%'",
+    "s.student_id NOT ILIKE 'STAFF-%'",
+    "s.student_id NOT ILIKE 'TCH-%'",
+    "NOT EXISTS (SELECT 1 FROM teachers t WHERE t.user_id = s.user_id OR (s.email IS NOT NULL AND LOWER(t.email) = LOWER(s.email)))"
+  ];
+  if (membership === 'available') {
+    conditions.push('ce.student_id IS NULL');
+    conditions.push('NOT EXISTS (SELECT 1 FROM class_enrollments ce_any JOIN classes c_any ON c_any.id = ce_any.class_id WHERE ce_any.student_id = s.id AND c_any.archived_at IS NULL)');
+  } else {
+    conditions.push('ce.student_id IS NOT NULL');
+  }
   if (search) {
     values.push(`%${search}%`);
     conditions.push(`(s.full_name ILIKE $${values.length} OR s.student_id ILIKE $${values.length} OR COALESCE(s.email, '') ILIKE $${values.length})`);
   }
   const where = `WHERE ${conditions.join(' AND ')}`;
-  const count = await pool.query(`SELECT COUNT(*)::int AS total FROM students s LEFT JOIN class_enrollments ce ON ce.student_id=s.id AND ce.class_id=$1 ${where}`, values);
+  const count = await pool.query(`SELECT COUNT(*)::int AS total FROM students s LEFT JOIN users u ON u.id=s.user_id LEFT JOIN class_enrollments ce ON ce.student_id=s.id AND ce.class_id=$1 ${where}`, values);
   values.push(limit, (page - 1) * limit);
   const rows = await pool.query(
     `SELECT s.id, s.student_id AS student_code, s.full_name, s.gender, s.email, s.phone
-     FROM students s LEFT JOIN class_enrollments ce ON ce.student_id=s.id AND ce.class_id=$1
+     FROM students s LEFT JOIN users u ON u.id=s.user_id LEFT JOIN class_enrollments ce ON ce.student_id=s.id AND ce.class_id=$1
      ${where} ORDER BY s.full_name LIMIT $${values.length - 1} OFFSET $${values.length}`,
     values
   );
@@ -180,7 +191,16 @@ async function enroll(user, classId, studentIds) {
       rows.push({ student_id: String(studentId), status: 'already_enrolled' });
     }
   }
-  if (enrolled) await writeAudit(pool, user.id, 'class.students_enrolled', 'class', classId, null, { student_ids: uniqueIds.filter((id) => rows.some((row) => row.student_id === String(id) && row.status === 'enrolled')) });
+  if (enrolled) {
+    const enrolledIds = uniqueIds.filter((id) => rows.some((row) => row.student_id === String(id) && row.status === 'enrolled'));
+    await writeAudit(pool, user.id, 'class.students_enrolled', 'class', classId, null, { student_ids: enrolledIds });
+    const [clsRes, stuUsers] = await Promise.all([
+      pool.query('SELECT name FROM classes WHERE id = $1', [classId]),
+      pool.query('SELECT user_id FROM students WHERE id = ANY($1::bigint[]) AND user_id IS NOT NULL', [enrolledIds])
+    ]);
+    const clsName = clsRes.rows[0]?.name || 'a class';
+    void notifyUsers(stuUsers.rows.map((r) => r.user_id), `Enrolled in ${clsName}`, `You have been added to ${clsName}.`);
+  }
   return { enrolled_count: enrolled, already_enrolled_count: already, failed_count: rows.filter((row) => row.status === 'failed').length, rows };
 }
 

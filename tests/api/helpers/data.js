@@ -10,7 +10,7 @@ async function seedIds() {
   const classes = await api('GET', '/classes', { token: admin.token, query: { search: 'TEST_BASE_CLASS', limit: 10 } });
   const students = await api('GET', '/students', { token: admin.token, query: { search: 'TEST_STUDENT_001', limit: 10 } });
   const classRows = payload(classes)?.items || payload(classes)?.classes || [];
-  const studentRows = payload(students)?.items || payload(students)?.students || [];
+  const studentRows = payload(students)?.students || [];
   const baseClass = classRows.find((row) => row.name === 'TEST_BASE_CLASS');
   const student = studentRows.find((row) => row.student_code === 'TEST_STUDENT_001' || row.student_id === 'TEST_STUDENT_001');
   if (!baseClass?.id || !student?.id) throw new Error('Could not read the seeded TEST_ class and student through the API.');

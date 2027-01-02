@@ -15,3 +15,4 @@ exports.remove = asyncHandler(async (req, res) => {
   if (!removed) return res.status(404).json({ error: 'Notification not found' });
   return res.status(204).end();
 });
+exports.removeAll = asyncHandler(async (req, res) => res.json({ deleted_count: await notificationService.removeAll(req.user.id) }));

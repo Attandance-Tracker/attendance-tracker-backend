@@ -98,6 +98,7 @@ app.use('/api/notifications', require('./routes/notificationRoutes'));
 app.use('/api/audit-logs', require('./routes/auditRoutes'));
 app.use('/api/face', require('./routes/faceRoutes'));
 app.use('/api/students', require('./routes/studentRoutes'));
+app.use('/api/teachers', require('./routes/teacherRoutes'));
 app.use('/api/attendance', require('./routes/attendanceRoutes'));
 app.use('/api/dashboard', require('./routes/dashboardRoutes'));
 app.use('/api/reports', require('./routes/reportRoutes'));

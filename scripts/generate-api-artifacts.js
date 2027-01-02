@@ -14,6 +14,11 @@ function access(route) {
   const { method, path: routePath } = route;
   if (routePath === '/' || routePath === '/api/health' || ['/api/auth/login', '/api/auth/refresh', '/api/auth/forgot-password', '/api/auth/reset-password'].includes(routePath)) return 'Public';
   if (routePath.startsWith('/api/auth/')) return 'Authenticated user';
+  if (routePath.startsWith('/api/teachers')) {
+    if (routePath.endsWith('/me')) return 'Teacher (own profile)';
+    if (routePath === '/api/teachers') return 'Admin';
+    return 'Admin, teacher (own profile enforced)';
+  }
   if (routePath.startsWith('/api/users') || routePath.startsWith('/api/settings') || routePath.startsWith('/api/audit-logs')) return 'Admin';
   if (routePath.startsWith('/api/dashboard')) return 'Admin, teacher (own classes)';
   if (routePath.startsWith('/api/enrollments')) return 'Admin, teacher (class ownership enforced)';
@@ -52,6 +57,7 @@ function access(route) {
 }
 
 function queryFor(route) {
+  if (route.path === '/api/teachers') return 'search, page, limit';
   if (route.path === '/api/users' || route.path === '/api/classes' || route.path === '/api/students') return 'search, page, limit (plus role/status or class filters where supported)';
   if (route.path === '/api/sessions') return 'status, class_id, page, limit';
   if (route.path === '/api/leave' || route.path === '/api/notifications' || route.path === '/api/settings/holidays') return 'page, limit (leave also status)';
@@ -120,6 +126,8 @@ function responseFor(route) {
   if (p === '/api/auth/me/avatar' && route.method === 'GET') return 'private image bytes; Authorization required';
   if (p === '/api/auth/me/avatar' && route.method === 'PUT') return '204 No Content (PNG/JPG/WebP bytes, up to 2 MB)';
   if (['/api/auth/forgot-password', '/api/auth/reset-password'].includes(p)) return '503 stub: { error }';
+  if (p === '/api/teachers/me' || p === '/api/teachers/:id') return '{ teacher }';
+  if (p === '/api/teachers') return '{ items, total, page, limit, total_pages }';
   if (p === '/api/attendance') return '{ attendance }';
   if (p === '/api/attendance/manual') return '{ records }';
   if (p === '/api/attendance/check-in/face') return '{ student, status: "Present" | "Late", checked_in_at, score, alreadyCheckedIn }';
@@ -131,6 +139,8 @@ function responseFor(route) {
 function roleToken(route) {
   if (['/api/auth/login', '/api/auth/refresh', '/api/auth/forgot-password', '/api/auth/reset-password'].includes(route.path)) return '';
   if (route.path.startsWith('/api/auth/')) return 'token';
+  if (route.path === '/api/teachers/me') return 'teacherToken';
+  if (route.path.startsWith('/api/teachers')) return 'token';
   if (route.path.includes('/student-dashboard') || route.path.endsWith('/check-in/code') || route.path.endsWith('/check-in/qr') || route.path === '/api/attendance/student-qr') return 'studentToken';
   if (route.path.startsWith('/api/leave') && (route.method === 'POST' || route.method === 'DELETE' || route.path.endsWith('/attachment'))) return 'studentToken';
   if (route.path.startsWith('/api/sessions') || route.path.startsWith('/api/attendance') || route.path.startsWith('/api/classes') || route.path.startsWith('/api/enrollments')) return 'teacherToken';

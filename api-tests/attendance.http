@@ -99,8 +99,18 @@ GET {{apiUrl}}/attendance/student-qr
 Authorization: Bearer {{studentToken}}
 
 
+### DELETE /api/audit-logs
+DELETE {{apiUrl}}/audit-logs
+Authorization: Bearer {{token}}
+
+
 ### GET /api/audit-logs
 GET {{apiUrl}}/audit-logs
+Authorization: Bearer {{token}}
+
+
+### DELETE /api/audit-logs/:id
+DELETE {{apiUrl}}/audit-logs/{{id}}
 Authorization: Bearer {{token}}
 
 
@@ -210,6 +220,11 @@ Content-Type: application/json
 { "room": "TEST_Room" }
 
 
+### DELETE /api/classes/:id/permanent
+DELETE {{apiUrl}}/classes/{{id}}/permanent
+Authorization: Bearer {{teacherToken}}
+
+
 ### GET /api/classes/:id/students
 GET {{apiUrl}}/classes/{{id}}/students
 Authorization: Bearer {{teacherToken}}
@@ -273,11 +288,6 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "pin": "{{kioskPin}}" }
-
-
-### DELETE /api/face/me
-DELETE {{apiUrl}}/face/me
-Authorization: Bearer {{token}}
 
 
 ### POST /api/face/register
@@ -544,6 +554,39 @@ Content-Type: application/json
 {}
 
 
+### DELETE /api/students/:id/photo
+DELETE {{apiUrl}}/students/{{id}}/photo
+Authorization: Bearer {{token}}
+
+
+### GET /api/students/:id/photo
+GET {{apiUrl}}/students/{{id}}/photo
+Authorization: Bearer {{token}}
+
+
+### PUT /api/students/:id/photo
+PUT {{apiUrl}}/students/{{id}}/photo
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+
+### GET /api/teachers
+GET {{apiUrl}}/teachers
+Authorization: Bearer {{token}}
+
+
+### GET /api/teachers/:id
+GET {{apiUrl}}/teachers/{{id}}
+Authorization: Bearer {{token}}
+
+
+### GET /api/teachers/me
+GET {{apiUrl}}/teachers/me
+Authorization: Bearer {{teacherToken}}
+
+
 ### GET /api/users
 GET {{apiUrl}}/users
 Authorization: Bearer {{token}}
@@ -555,6 +598,11 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "full_name": "TEST_User", "email": "test-new@example.invalid", "password": "TEST_password_1234", "role": "teacher" }
+
+
+### DELETE /api/users/:id
+DELETE {{apiUrl}}/users/{{id}}
+Authorization: Bearer {{token}}
 
 
 ### GET /api/users/:id
@@ -576,6 +624,11 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "full_name": "TEST_User_Updated" }
+
+
+### GET /api/users/:id/avatar
+GET {{apiUrl}}/users/{{id}}/avatar
+Authorization: Bearer {{token}}
 
 
 ### POST /api/users/import

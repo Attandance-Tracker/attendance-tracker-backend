@@ -8,10 +8,20 @@ exports.get = asyncHandler(async (req, res) => {
     pool.query(
       `SELECT COUNT(DISTINCT s.id)::int AS total_students
        FROM students s
-       WHERE $1::bigint IS NULL OR EXISTS (
-         SELECT 1 FROM class_enrollments ce JOIN classes c ON c.id=ce.class_id
-         WHERE ce.student_id=s.id AND c.teacher_id=$1 AND c.archived_at IS NULL
-       )`, [teacherId]),
+       LEFT JOIN users u ON u.id = s.user_id
+       WHERE (u.id IS NULL OR u.role = 'student')
+         AND s.student_id NOT ILIKE 'TEACH-%'
+         AND s.student_id NOT ILIKE 'STAFF-%'
+         AND s.student_id NOT ILIKE 'TCH-%'
+         AND NOT EXISTS (
+           SELECT 1 FROM teachers t
+           WHERE t.user_id = s.user_id
+              OR (s.email IS NOT NULL AND LOWER(t.email) = LOWER(s.email))
+         )
+         AND ($1::bigint IS NULL OR EXISTS (
+           SELECT 1 FROM class_enrollments ce JOIN classes c ON c.id=ce.class_id
+           WHERE ce.student_id=s.id AND c.teacher_id=$1 AND c.archived_at IS NULL
+         ))`, [teacherId]),
     pool.query(
       `SELECT
          COUNT(*) FILTER (WHERE status = 'Present')::int AS present,

@@ -12,6 +12,7 @@ function validate(req, res, next) {
   return next();
 }
 const holidayFields = [body('date').custom(isValidDate), body('name').trim().isLength({ min: 1, max: 160 }), validate];
+router.get('/branding', settingsController.branding);
 router.use(authenticate, authorize('admin'));
 router.get('/', settingsController.get);
 router.put('/',

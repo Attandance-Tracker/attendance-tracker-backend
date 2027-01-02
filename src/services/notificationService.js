@@ -27,4 +27,44 @@ async function remove(userId, id) {
   return result.rowCount > 0;
 }
 
-module.exports = { list, markRead, markAllRead, remove };
+async function removeAll(userId) {
+  const result = await pool.query('DELETE FROM notifications WHERE user_id=$1', [userId]);
+  return result.rowCount || 0;
+}
+
+async function notifyUsers(userIds, title, message) {
+  const uniqueIds = [...new Set((userIds || []).map(Number).filter((id) => Number.isInteger(id) && id > 0))];
+  if (!uniqueIds.length || !title || !message) return 0;
+  try {
+    const result = await pool.query(
+      `INSERT INTO notifications (user_id, title, message)
+       SELECT u.id, $2, $3
+       FROM users u
+       WHERE u.id = ANY($1::bigint[]) AND u.is_active = TRUE`,
+      [uniqueIds, String(title).slice(0, 160), String(message).slice(0, 1000)]
+    );
+    return result.rowCount || 0;
+  } catch (error) {
+    console.warn('Notification dispatch failed:', error.message);
+    return 0;
+  }
+}
+
+async function notifyClassStudents(classId, title, message) {
+  if (!classId) return 0;
+  try {
+    const rows = await pool.query(
+      `SELECT DISTINCT s.user_id
+       FROM class_enrollments ce
+       JOIN students s ON s.id = ce.student_id
+       WHERE ce.class_id = $1 AND s.user_id IS NOT NULL`,
+      [classId]
+    );
+    return notifyUsers(rows.rows.map((r) => r.user_id), title, message);
+  } catch (error) {
+    console.warn('Class student notification failed:', error.message);
+    return 0;
+  }
+}
+
+module.exports = { list, markRead, markAllRead, remove, removeAll, notifyUsers, notifyClassStudents };

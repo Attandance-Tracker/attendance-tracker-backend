@@ -1,6 +1,14 @@
 const settingsService = require('../services/settingsService');
 const asyncHandler = require('../utils/asyncHandler');
 
+exports.branding = asyncHandler(async (_req, res) => {
+  const data = await settingsService.getSettings();
+  return res.json({
+    school_name: data?.school_name || 'Attendance Tracker',
+    logo_url: data?.logo_url || null
+  });
+});
+
 exports.get = asyncHandler(async (_req, res) => res.json(await settingsService.getSettings()));
 exports.update = asyncHandler(async (req, res) => res.json(await settingsService.updateSettings(req.user, req.body)));
 exports.holidays = asyncHandler(async (req, res) => res.json(await settingsService.listHolidays({ page: Number(req.query.page || 1), limit: Number(req.query.limit || 200) })));

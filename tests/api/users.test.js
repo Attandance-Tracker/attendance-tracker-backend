@@ -13,6 +13,8 @@ test('users: admin lists and creates a TEST_ teacher, then disables the account'
   assert.equal(created.status, 201, JSON.stringify(created.body));
   const item = created.body?.data || created.body;
   assert.ok(item.id);
+  assert.ok(item.teacher_db_id, 'creating a teacher account should create its teacher profile');
+  assert.match(item.teacher_code, /^TCH-\d{6,}$/);
   const edited = await api('PUT', `/users/${item.id}`, { token: admin.token, body: { full_name: 'TEST_User Edited' } });
   assert.equal(edited.status, 200, JSON.stringify(edited.body));
   const disabled = await api('PATCH', `/users/${item.id}`, { token: admin.token, body: { is_active: false } });

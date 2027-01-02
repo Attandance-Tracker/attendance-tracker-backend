@@ -1,6 +1,6 @@
 'use strict';
 
-require('dotenv').config({ path: require('path').join(__dirname, '..', '.env.test') });
+require('./load-test-env');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Client } = require('pg');
@@ -9,7 +9,7 @@ const { assertTestDatabase, createTestPool, cleanupTestRows } = require('./test-
 
 function required(name) {
   const value = process.env[name];
-  if (!value) throw new Error(`Missing ${name} in backend/.env.test`);
+  if (!value) throw new Error(`Missing ${name} in backend/.env`);
   return value;
 }
 
@@ -54,6 +54,12 @@ async function seed(pool) {
     );
     ids[user.key] = Number(result.rows[0].id);
   }
+  const teacher = users.find((user) => user.key === 'TEACHER');
+  await pool.query(
+    `INSERT INTO teachers (user_id,teacher_code,full_name,email)
+     VALUES ($1,$2,$3,$4)`,
+    [ids.TEACHER, `TCH-${String(ids.TEACHER).padStart(6, '0')}`, teacher.fullName, teacher.email]
+  );
   const student = await pool.query(
     `INSERT INTO students (student_id,full_name,email,user_id)
      VALUES ('TEST_STUDENT_001','TEST_Student',$1,$2) RETURNING id`,

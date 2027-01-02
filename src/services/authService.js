@@ -25,13 +25,25 @@ async function removeFileIfPresent(filePath) {
 }
 
 async function login(username, password) {
+  const raw = String(username || '').trim();
+  const handle = raw.replace(/^@+/, '');
   const result = await pool.query(
     `SELECT id, username, email, password_hash, role, full_name, is_active, token_version
-     FROM users WHERE LOWER(username) = LOWER($1) OR LOWER(email) = LOWER($1)`,
-    [username]
+     FROM users
+     WHERE LOWER(username) = LOWER($1)
+        OR LOWER(username) = LOWER($2)
+        OR LOWER(email) = LOWER($1)
+        OR LOWER(TRIM(full_name)) = LOWER($1)`,
+    [raw, handle]
   );
-  const user = result.rows[0];
-  if (!user || !user.is_active || !(await bcrypt.compare(password, user.password_hash))) return null;
+  let user = null;
+  for (const candidate of result.rows) {
+    if (candidate.is_active && (await bcrypt.compare(password, candidate.password_hash))) {
+      user = candidate;
+      break;
+    }
+  }
+  if (!user) return null;
 
   const refreshToken = await issueRefreshToken(user.id);
   return {
@@ -118,14 +130,40 @@ async function getUserById(id) {
 }
 
 async function updateProfile(userId, input) {
-  const result = await pool.query(
-    `UPDATE users SET full_name=COALESCE($1, full_name), phone=$2,
-       language=COALESCE($3, language)
-     WHERE id=$4 AND is_active=TRUE
-     RETURNING id, username, email, full_name, phone, language, role, is_active, avatar_path, created_at`,
-    [input.full_name ?? null, input.phone ?? null, input.language ?? null, userId]
-  );
-  return result.rows[0] || null;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await client.query(
+      `UPDATE users SET full_name=COALESCE($1, full_name), phone=$2,
+         language=COALESCE($3, language)
+       WHERE id=$4 AND is_active=TRUE
+       RETURNING id, username, email, full_name, phone, language, role, is_active, avatar_path, created_at`,
+      [input.full_name ?? null, input.phone ?? null, input.language ?? null, userId]
+    );
+    const profile = result.rows[0] || null;
+    if (!profile) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    if (profile.role === 'teacher') {
+      await client.query(
+        'UPDATE teachers SET full_name=$1, email=$2, phone=$3, updated_at=NOW() WHERE user_id=$4',
+        [profile.full_name || profile.username, profile.email, profile.phone, userId]
+      );
+    } else if (profile.role === 'student') {
+      await client.query(
+        'UPDATE students SET full_name=$1, email=$2, phone=$3 WHERE user_id=$4',
+        [profile.full_name || profile.username, profile.email, profile.phone, userId]
+      );
+    }
+    await client.query('COMMIT');
+    return profile;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function saveAvatar(userId, contentType, data) {

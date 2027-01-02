@@ -73,7 +73,15 @@ async function summary(user) {
      FROM students s
      LEFT JOIN users u ON u.id=s.user_id
      LEFT JOIN face_credentials fc ON fc.student_id=s.id
-     WHERE u.id IS NULL OR u.role='student'`, [HUMAN_MODEL, HUMAN_DIMENSION]
+     WHERE (u.id IS NULL OR u.role='student')
+       AND s.student_id NOT ILIKE 'TEACH-%'
+       AND s.student_id NOT ILIKE 'STAFF-%'
+       AND s.student_id NOT ILIKE 'TCH-%'
+       AND NOT EXISTS (
+         SELECT 1 FROM teachers t
+         WHERE t.user_id = s.user_id
+            OR (s.email IS NOT NULL AND LOWER(t.email) = LOWER(s.email))
+       )`, [HUMAN_MODEL, HUMAN_DIMENSION]
   );
   const total = result.rows[0]?.total || 0;
   const registered = result.rows[0]?.registered || 0;
@@ -93,15 +101,26 @@ async function roster(user, { search, studentId, classId, isActive, faceStatus, 
   if (user.role !== 'admin') fail('Administrator permission is required', 403);
   // Face enrollment is for students. Some staff accounts may be linked to a
   // legacy student row, but must not appear in the student face roster.
-  const conditions = ["(u.id IS NULL OR u.role='student')"];
+  const conditions = [
+    "(u.id IS NULL OR u.role='student')",
+    "s.student_id NOT ILIKE 'TEACH-%'",
+    "s.student_id NOT ILIKE 'STAFF-%'",
+    "s.student_id NOT ILIKE 'TCH-%'",
+    "NOT EXISTS (SELECT 1 FROM teachers t WHERE t.user_id = s.user_id OR (s.email IS NOT NULL AND LOWER(t.email) = LOWER(s.email)))"
+  ];
   const values = [];
   if (studentId) {
     values.push(studentId);
     conditions.push(`s.id=$${values.length}`);
   }
   if (search) {
-    values.push(`%${search}%`);
-    conditions.push(`(s.student_id ILIKE $${values.length} OR s.full_name ILIKE $${values.length} OR COALESCE(s.email,'') ILIKE $${values.length})`);
+    const cleanSearch = String(search).trim().replace(/^@+/, '');
+    values.push(`%${cleanSearch}%`);
+    conditions.push(`(s.student_id ILIKE $${values.length}
+      OR s.full_name ILIKE $${values.length}
+      OR COALESCE(u.full_name, '') ILIKE $${values.length}
+      OR COALESCE(s.email,'') ILIKE $${values.length}
+      OR COALESCE(u.username,'') ILIKE $${values.length})`);
   }
   if (classId) {
     values.push(classId);

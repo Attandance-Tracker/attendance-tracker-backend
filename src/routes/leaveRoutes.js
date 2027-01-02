@@ -16,6 +16,6 @@ router.post('/', authorize('student'), body('class_id').optional({ values: 'fals
 router.put('/:id/attachment', authorize('student'), param('id').isInt({ min: 1 }), validate, express.raw({ type: () => true, limit: '5mb' }), leaveController.attach);
 router.get('/:id/attachment', authorize('admin', 'teacher', 'student'), param('id').isInt({ min: 1 }), validate, leaveController.download);
 router.patch('/:id/:decision', authorize('admin', 'teacher'), param('id').isInt({ min: 1 }), param('decision').isIn(['approve', 'reject']), body('review_note').optional().isLength({ max: 1000 }), validate, leaveController.review);
-router.delete('/:id', authorize('student'), param('id').isInt({ min: 1 }), validate, leaveController.remove);
+router.delete('/:id', authorize('admin', 'teacher', 'student'), param('id').isInt({ min: 1 }), validate, leaveController.remove);
 
 module.exports = router;

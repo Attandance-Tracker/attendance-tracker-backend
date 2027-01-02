@@ -1,6 +1,79 @@
+const fs = require('fs');
+const path = require('path');
 const pool = require('../config/database');
 const { writeAudit } = require('./auditService');
 const { isValidDate } = require('../validators/dateValidator');
+
+function syncPwaBrandingFiles(schoolName, logoDataUrl) {
+  try {
+    const frontendDir = path.resolve(__dirname, '../../../frontend');
+    const manifestPath = path.join(frontendDir, 'manifest.json');
+    if (!fs.existsSync(manifestPath)) return;
+
+    const iconsDir = path.join(frontendDir, 'assets', 'icons');
+    fs.mkdirSync(iconsDir, { recursive: true });
+
+    let customIconEntry = null;
+    if (typeof logoDataUrl === 'string' && logoDataUrl.startsWith('data:image/')) {
+      const match = logoDataUrl.match(/^data:(image\/(png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
+      if (match) {
+        const mime = match[1];
+        const ext = match[2] === 'jpeg' ? 'jpg' : match[2];
+        const fileName = `app-logo.${ext}`;
+        fs.writeFileSync(path.join(iconsDir, fileName), Buffer.from(match[3], 'base64'));
+        customIconEntry = {
+          src: `./assets/icons/${fileName}`,
+          sizes: '512x512',
+          type: mime,
+          purpose: 'any'
+        };
+      }
+    }
+
+    const existing = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    const nextManifest = {
+      ...existing,
+      id: './',
+      scope: './',
+      name: schoolName || existing.name || 'Attendance Tracker',
+      short_name: (schoolName || existing.short_name || 'Attendance').slice(0, 24),
+      display: 'standalone',
+      orientation: 'portrait-primary',
+      background_color: '#080d1d',
+      theme_color: '#080d1d',
+      icons: [
+        {
+          src: './assets/icons/icon-192.png',
+          sizes: '192x192',
+          type: 'image/png',
+          purpose: 'any'
+        },
+        {
+          src: './assets/icons/icon-512.png',
+          sizes: '512x512',
+          type: 'image/png',
+          purpose: 'any'
+        },
+        {
+          src: './assets/icons/icon-512.png',
+          sizes: '512x512',
+          type: 'image/png',
+          purpose: 'maskable'
+        },
+        ...(customIconEntry ? [customIconEntry] : []),
+        {
+          src: './assets/icons/favicon.svg',
+          sizes: 'any',
+          type: 'image/svg+xml',
+          purpose: 'any'
+        }
+      ]
+    };
+    fs.writeFileSync(manifestPath, `${JSON.stringify(nextManifest, null, 2)}\n`, 'utf8');
+  } catch {
+    // Non-fatal if frontend directory is read-only or not co-located.
+  }
+}
 
 function fail(message, status = 400) {
   throw Object.assign(new Error(message), { status });
@@ -48,7 +121,9 @@ async function updateSettings(user, input) {
       false, input.logo_data || null]
   );
   await writeAudit(pool, user.id, 'settings.updated', 'school_settings', 'school', current, { ...input, logo_data: input.logo_data ? '[updated]' : undefined });
-  return getSettings();
+  const saved = await getSettings();
+  syncPwaBrandingFiles(saved?.school_name, saved?.logo_url);
+  return saved;
 }
 
 async function listHolidays({ page = 1, limit = 200 }) {

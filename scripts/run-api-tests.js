@@ -3,12 +3,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
-const dotenv = require('dotenv');
 
 const root = path.join(__dirname, '..');
-const envPath = path.join(root, '.env.test');
-const loaded = dotenv.config({ path: envPath });
-if (loaded.error) throw new Error('Create backend/.env.test from .env.test.example before running API tests.');
+require('./load-test-env');
 
 function fail(message) { throw new Error(message); }
 function validateSafety() {
@@ -18,8 +15,8 @@ function validateSafety() {
   if (!['localhost', '127.0.0.1', '::1'].includes(apiUrl.hostname) && !apiUrl.hostname.endsWith('.test')) {
     fail(`Refusing API tests: API_URL host is not local or a .test host (${apiUrl.hostname}).`);
   }
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) fail('JWT_SECRET in .env.test must be at least 32 characters.');
-  if (!process.env.DB_HOST || !process.env.DB_USER || !process.env.DB_PASSWORD) fail('DB_HOST, DB_USER and DB_PASSWORD are required in .env.test.');
+  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) fail('TEST_JWT_SECRET in .env must be at least 32 characters.');
+  if (!process.env.DB_HOST || !process.env.DB_USER || !process.env.DB_PASSWORD) fail('Database host, user and password are required in backend/.env.');
   return apiUrl;
 }
 

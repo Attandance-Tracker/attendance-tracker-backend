@@ -10,8 +10,8 @@ Requirements: Node.js 20+ and PostgreSQL.
 npm install
 ```
 
-Create a database, copy `.env.example` to `.env`, and set the database details
-and a random `JWT_SECRET` of at least 32 characters. Apply the additive schema
+Create a database and `backend/.env`, then set the database details and a
+random `JWT_SECRET` of at least 32 characters. Apply the additive schema
 and create an administrator interactively. The migration command applies the
 base schema and numbered, additive migrations in `database/migrations/`:
 
@@ -160,14 +160,16 @@ useful location filter, not proof of physical presence.
 
 ## Tests
 
-The API test runner refuses non-local APIs and databases without a `_test`
-suffix. Copy `.env.test.example` to `.env.test`, enter disposable local test
-database credentials, then run:
+`npm test` runs the non-destructive route coverage check against the one
+application database configured by `DB_NAME`. It does not reset the database.
+The full API integration suite is separate (`npm run test:api`) and requires an
+explicitly configured disposable database ending in `_test`; it refuses to run
+against the application database. Skip that suite if you want to keep only one
+database.
 
 ```sh
-npm run test:api
+npm test
 ```
 
-The runner prepares and cleans only the configured `_test` database. Face API
-tests use fixed 1024-value vectors; they do not load Human, a camera, or model
-files.
+The full API suite uses fixed 1024-value face vectors; it does not load Human,
+a camera, or model files.

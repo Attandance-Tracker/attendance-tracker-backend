@@ -91,7 +91,7 @@ attendance-tracker-backend/
   docs/
     OLD-RULES.md
     api.md
-  .env.example
+  .env
 
 attendance-tracker-frontend/
   index.html

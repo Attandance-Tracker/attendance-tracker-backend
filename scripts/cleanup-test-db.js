@@ -1,6 +1,6 @@
 'use strict';
 
-require('dotenv').config({ path: require('node:path').join(__dirname, '..', '.env.test') });
+require('./load-test-env');
 const { createTestPool, cleanupTestRows } = require('./test-db-utils');
 
 async function main() {

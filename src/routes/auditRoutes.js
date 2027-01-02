@@ -1,5 +1,5 @@
 const express = require('express');
-const { query, validationResult } = require('express-validator');
+const { param, query, validationResult } = require('express-validator');
 const auditController = require('../controllers/auditController');
 const authenticate = require('../middleware/authMiddleware');
 const authorize = require('../middleware/roleMiddleware');
@@ -17,5 +17,7 @@ router.get('/',
   query('page').optional().isInt({ min: 1 }), query('limit').optional().isInt({ min: 1, max: 200 }),
   query('from').optional().custom(isValidDate), query('to').optional().custom(isValidDate), validate,
   auditController.list);
+router.delete('/:id', param('id').isInt({ min: 1 }), validate, auditController.remove);
+router.delete('/', auditController.clear);
 
 module.exports = router;

@@ -9,7 +9,7 @@ function fail(message, status = 400) {
 const leaveSelect = `SELECT lr.id, lr.student_id, lr.class_id, lr.start_date, lr.end_date, lr.reason,
   lr.status, lr.review_note, lr.reviewed_at, lr.created_at,
   CASE WHEN lr.attachment_data IS NULL THEN NULL ELSE CONCAT('/leave/',lr.id,'/attachment') END AS attachment_url,
-  jsonb_build_object('id',s.id,'student_code',s.student_id,'full_name',s.full_name,'email',s.email) AS student,
+  jsonb_build_object('id',s.id,'user_id',s.user_id,'student_code',s.student_id,'full_name',s.full_name,'email',s.email,'has_photo',EXISTS(SELECT 1 FROM student_photos sp WHERE sp.student_id=s.id),'has_avatar',EXISTS(SELECT 1 FROM users u WHERE u.id=s.user_id AND u.avatar_path IS NOT NULL AND u.avatar_path <> '')) AS student,
   CASE WHEN c.id IS NULL THEN NULL ELSE jsonb_build_object('id',c.id,'name',c.name,'subject',c.subject) END AS class
   FROM leave_requests lr JOIN students s ON s.id=lr.student_id LEFT JOIN classes c ON c.id=lr.class_id`;
 
@@ -49,9 +49,28 @@ async function create(user, input) {
       [student.id, input.class_id || null, input.start_date, input.end_date, input.reason.trim()]
     );
     requestId = inserted.rows[0].id;
-    const admins = await client.query("SELECT id FROM users WHERE role='admin' AND is_active=TRUE");
-    for (const admin of admins.rows) {
-      await client.query('INSERT INTO notifications (user_id,title,message) VALUES ($1,$2,$3)', [admin.id, 'Leave request submitted', `${student.full_name} submitted a leave request.`]);
+    const recipients = await client.query(
+      `SELECT DISTINCT id FROM (
+         SELECT id FROM users WHERE role = 'admin' AND is_active = TRUE
+         UNION
+         SELECT c.teacher_id AS id
+         FROM classes c
+         WHERE c.teacher_id IS NOT NULL
+           AND c.archived_at IS NULL
+           AND (
+             ($1::bigint IS NOT NULL AND c.id = $1)
+             OR ($1::bigint IS NULL AND EXISTS (
+               SELECT 1 FROM class_enrollments ce WHERE ce.class_id = c.id AND ce.student_id = $2
+             ))
+           )
+       ) r`,
+      [input.class_id || null, student.id]
+    );
+    for (const recipient of recipients.rows) {
+      await client.query(
+        'INSERT INTO notifications (user_id,title,message) VALUES ($1,$2,$3)',
+        [recipient.id, 'Leave request submitted', `${student.full_name} submitted a leave request (${input.start_date} to ${input.end_date}).`]
+      );
     }
     await writeAudit(client, user.id, 'leave.created', 'leave_request', requestId, null, { class_id: input.class_id || null, start_date: input.start_date, end_date: input.end_date });
     await client.query('COMMIT');
@@ -131,7 +150,8 @@ async function review(user, id, decision, reviewNote = '') {
 async function remove(user, id) {
   const current = await getForUser(user, id);
   if (!current) return false;
-  if (user.role !== 'student' || current.status !== 'pending') fail('Only a student can delete their pending leave request', 403);
+  if (user.role === 'student' && current.status !== 'pending') fail('Only pending leave requests can be deleted by students', 403);
+  if (!['admin', 'teacher', 'student'].includes(user.role)) fail('You do not have permission to delete this leave request', 403);
   await pool.query('DELETE FROM leave_requests WHERE id=$1', [id]);
   await writeAudit(pool, user.id, 'leave.deleted', 'leave_request', id);
   return true;

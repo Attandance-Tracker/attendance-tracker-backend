@@ -5,6 +5,7 @@ const authenticate = require('../middleware/authMiddleware');
 const authorize = require('../middleware/roleMiddleware');
 
 const router = express.Router();
+router.get('/:id/avatar', authenticate, userController.idValidators, userController.readAvatar);
 router.use(authenticate, authorize('admin'));
 
 router.get('/', userController.listValidators, userController.list);

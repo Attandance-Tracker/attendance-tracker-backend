@@ -1,5 +1,5 @@
 $kind: http-request
-name: /api/reports/students/1
-url: http://localhost:5000/api/reports/students/1
+name: /api/reports/student/1
+url: http://localhost:5000/api/reports/student/1
 method: GET
 order: 2000

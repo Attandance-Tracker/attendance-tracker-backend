@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const pool = require('../config/database');
 const classService = require('./classService');
+const { notifyUsers, notifyClassStudents } = require('./notificationService');
 const { writeAudit } = require('./auditService');
 const faceMatcher = require('./faceMatcher');
 
@@ -55,7 +56,76 @@ async function sessionAccessible(user, sessionId) {
   return result.rows[0];
 }
 
+let lastAutoAdvanceAt = 0;
+let autoAdvancePromise = null;
+
+async function autoAdvanceExpiredSessions() {
+  const now = Date.now();
+  if (autoAdvancePromise) return autoAdvancePromise;
+  if (now - lastAutoAdvanceAt < 5_000) return;
+  lastAutoAdvanceAt = now;
+
+  autoAdvancePromise = (async () => {
+    const client = await pool.connect();
+    const startedToNotify = [];
+    try {
+      await client.query('BEGIN');
+      const expired = await client.query(
+        `SELECT id, class_id, start_time, created_by
+         FROM attendance_sessions
+         WHERE status = 'open' AND end_time <= NOW()
+         FOR UPDATE SKIP LOCKED`
+      );
+      for (const row of expired.rows) {
+        const date = dateOnly(row.start_time);
+        await client.query(
+          `INSERT INTO attendance (student_id, attendance_date, status, session_id, method, note, updated_by)
+           SELECT ce.student_id, $2::date,
+                  CASE WHEN EXISTS (
+                    SELECT 1 FROM leave_requests lr WHERE lr.student_id=ce.student_id
+                      AND lr.status='approved' AND lr.start_date <= $2::date AND lr.end_date >= $2::date
+                      AND (lr.class_id IS NULL OR lr.class_id=$1)
+                  ) THEN 'Excused' ELSE 'Absent' END,
+                  $3, 'manual', 'Session ended automatically', $4
+           FROM class_enrollments ce WHERE ce.class_id=$1
+           ON CONFLICT (session_id, student_id) WHERE session_id IS NOT NULL DO NOTHING`,
+          [row.class_id, date, row.id, row.created_by || null]
+        );
+        await client.query("UPDATE attendance_sessions SET status='closed' WHERE id=$1", [row.id]);
+        faceMatcher.clearClassCache(row.class_id);
+
+        const nextScheduled = await client.query(
+          `SELECT s.id, c.name AS class_name
+           FROM attendance_sessions s
+           JOIN classes c ON c.id = s.class_id
+           WHERE s.class_id = $1 AND s.status = 'scheduled' AND s.end_time > NOW()
+           ORDER BY s.start_time ASC, s.id ASC
+           LIMIT 1
+           FOR UPDATE OF s SKIP LOCKED`,
+          [row.class_id]
+        );
+        if (nextScheduled.rowCount) {
+          await client.query("UPDATE attendance_sessions SET status='open' WHERE id=$1", [nextScheduled.rows[0].id]);
+          startedToNotify.push({ classId: row.class_id, className: nextScheduled.rows[0].class_name || 'Class' });
+        }
+      }
+      await client.query('COMMIT');
+      for (const item of startedToNotify) {
+        void notifyClassStudents(item.classId, `Attendance open · ${item.className}`, `${item.className} next attendance session is now live. Check in now!`);
+      }
+    } catch {
+      try { await client.query('ROLLBACK'); } catch {}
+    } finally {
+      client.release();
+      autoAdvancePromise = null;
+    }
+  })();
+
+  return autoAdvancePromise;
+}
+
 async function listSessions(user, { status, classId, page = 1, limit = 100 }) {
+  await autoAdvanceExpiredSessions();
   const values = [];
   const conditions = [];
   if (status) { values.push(status); conditions.push(`a.status = $${values.length}`); }
@@ -82,6 +152,7 @@ async function listSessions(user, { status, classId, page = 1, limit = 100 }) {
 }
 
 async function getSession(user, id) {
+  await autoAdvanceExpiredSessions();
   const session = await sessionAccessible(user, id);
   if (!session) return null;
   const result = await pool.query(
@@ -92,7 +163,9 @@ async function getSession(user, id) {
      FROM attendance_sessions a JOIN classes c ON c.id=a.class_id WHERE a.id=$1`, [id]);
   const detail = result.rows[0];
   const roster = await pool.query(
-    `SELECT s.id, s.student_id AS student_code, s.full_name, s.email,
+    `SELECT s.id, s.user_id, s.student_id AS student_code, s.full_name, s.email,
+            EXISTS(SELECT 1 FROM student_photos sp WHERE sp.student_id=s.id) AS has_photo,
+            EXISTS(SELECT 1 FROM users u WHERE u.id=s.user_id AND u.avatar_path IS NOT NULL AND u.avatar_path <> '') AS has_avatar,
             CASE WHEN a.id IS NULL THEN NULL ELSE jsonb_build_object(
               'id', a.id, 'status', CASE a.status WHEN 'Present' THEN 'P' WHEN 'Late' THEN 'T' WHEN 'Absent' THEN 'U' ELSE 'E' END,
               'note', a.note, 'method', a.method, 'checked_in_at', a.created_at
@@ -124,7 +197,14 @@ async function createSession(user, input) {
     [input.class_id, input.start_time, input.end_time, input.late_after_minutes ?? 10, JSON.stringify(methods), isEnabled(input.require_geofence), user.id]
   );
   await writeAudit(pool, user.id, 'session.created', 'session', result.rows[0].id, null, input);
-  return getSession(user, result.rows[0].id);
+  const createdSession = await getSession(user, result.rows[0].id);
+  const clsName = createdSession?.class?.name || 'Class';
+  const startText = new Date(input.start_time).toLocaleString();
+  void notifyClassStudents(input.class_id, `Session scheduled · ${clsName}`, `A new ${clsName} session is scheduled for ${startText}.`);
+  if (createdSession?.class?.teacher_id && Number(createdSession.class.teacher_id) !== Number(user.id)) {
+    void notifyUsers([createdSession.class.teacher_id], `Session scheduled · ${clsName}`, `A new ${clsName} session was scheduled for ${startText}.`);
+  }
+  return createdSession;
 }
 
 async function updateSession(user, id, input) {
@@ -167,7 +247,10 @@ async function startSession(user, id) {
     await client.query("UPDATE attendance_sessions SET status='open' WHERE id=$1", [id]);
     await writeAudit(client, user.id, 'session.started', 'session', id);
     await client.query('COMMIT');
-    return getSession(user, id);
+    const startedSession = await getSession(user, id);
+    const clsName = startedSession?.class?.name || 'Class';
+    void notifyClassStudents(session.class_id, `Attendance open · ${clsName}`, `${clsName} attendance session is now live. Check in now!`);
+    return startedSession;
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -182,6 +265,7 @@ async function closeSession(user, id) {
     await client.query('BEGIN');
     const current = await client.query('SELECT status, class_id, start_time FROM attendance_sessions WHERE id=$1 FOR UPDATE', [id]);
     if (!current.rowCount) { await client.query('ROLLBACK'); return null; }
+    let autoStartedId = null;
     if (current.rows[0].status === 'open') {
       const date = dateOnly(current.rows[0].start_time);
       await client.query(
@@ -199,6 +283,18 @@ async function closeSession(user, id) {
       );
       await client.query("UPDATE attendance_sessions SET status='closed' WHERE id=$1", [id]);
       await writeAudit(client, user.id, 'session.closed', 'session', id);
+
+      const nextScheduled = await client.query(
+        `SELECT id FROM attendance_sessions
+         WHERE class_id=$1 AND status='scheduled' AND end_time > NOW()
+         ORDER BY start_time ASC, id ASC LIMIT 1 FOR UPDATE`,
+        [current.rows[0].class_id]
+      );
+      if (nextScheduled.rowCount) {
+        autoStartedId = nextScheduled.rows[0].id;
+        await client.query("UPDATE attendance_sessions SET status='open' WHERE id=$1", [autoStartedId]);
+        await writeAudit(client, user.id, 'session.auto_started', 'session', autoStartedId);
+      }
     }
     const counts = await client.query(
       `SELECT COUNT(*)::int AS total,
@@ -209,7 +305,12 @@ async function closeSession(user, id) {
        FROM attendance WHERE session_id=$1`, [id]);
     await client.query('COMMIT');
     faceMatcher.clearClassCache(current.rows[0].class_id);
-    return { session: await getSession(user, id), ...counts.rows[0] };
+    const nextSession = autoStartedId ? await getSession(user, autoStartedId) : null;
+    if (nextSession) {
+      const clsName = nextSession.class?.name || 'Class';
+      void notifyClassStudents(current.rows[0].class_id, `Attendance open · ${clsName}`, `${clsName} next attendance session is now live. Check in now!`);
+    }
+    return { session: await getSession(user, id), next_session: nextSession, ...counts.rows[0] };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -220,10 +321,11 @@ async function getRoster(user, id) {
   const session = await getSession(user, id);
   if (!session) return null;
   const result = await pool.query(
-    `SELECT s.id, s.student_id AS student_code, s.full_name,
+    `SELECT s.id, s.user_id, s.student_id AS student_code, s.full_name,
             CASE WHEN a.status='Present' THEN 'P' WHEN a.status='Late' THEN 'T' WHEN a.status='Absent' THEN 'U' WHEN a.status='Excused' THEN 'E' ELSE NULL END AS status,
             a.created_at AS checked_in_at,
             EXISTS(SELECT 1 FROM student_photos sp WHERE sp.student_id=s.id) AS has_photo,
+            EXISTS(SELECT 1 FROM users u WHERE u.id=s.user_id AND u.avatar_path IS NOT NULL AND u.avatar_path <> '') AS has_avatar,
             COALESCE(fc.model='human-faceres' AND fc.dim=1024,FALSE) AS has_face_data,
             CASE WHEN fc.student_id IS NULL THEN 'pending'
                  WHEN fc.model='human-faceres' AND fc.dim=1024 THEN 'enrolled'
@@ -253,12 +355,20 @@ async function generateCode(user, id) {
   try {
     await client.query('BEGIN');
     const active = await client.query(
-      'SELECT status, start_time <= NOW() AS has_started, end_time > NOW() AS is_before_end FROM attendance_sessions WHERE id=$1 FOR UPDATE', [id]
+      'SELECT status, start_time, end_time, late_after_minutes, start_time <= NOW() AS has_started, end_time > NOW() AS is_before_end FROM attendance_sessions WHERE id=$1 FOR UPDATE', [id]
     );
     if (active.rows[0]?.status !== 'open') fail('Open the session before generating a check-in code');
-    if (!active.rows[0].has_started) fail('This session has not started yet. Wait until its start time before generating a check-in code.', 409);
     if (!active.rows[0].is_before_end) {
       fail('This session has ended. Close it and create a new session before generating a code.', 409);
+    }
+    const startMs = new Date(active.rows[0].start_time).getTime();
+    const endMs = new Date(active.rows[0].end_time).getTime();
+    const lateMinutes = Number(active.rows[0].late_after_minutes ?? 10);
+    const cutoffMs = Math.min(endMs, startMs + Math.max(0, lateMinutes) * 60_000);
+    if (cutoffMs <= Date.now()) {
+      await client.query('DELETE FROM session_codes WHERE session_id=$1', [id]);
+      await client.query('COMMIT');
+      return { code: null, expires_at: new Date(cutoffMs).toISOString(), expired: true };
     }
     let code;
     let hash;
@@ -273,11 +383,11 @@ async function generateCode(user, id) {
       code = null;
     }
     if (!code) fail('Could not generate a unique check-in code. Try again.', 503);
-    const expiresAt = new Date(Date.now() + 10 * 60_000);
+    const expiresAt = new Date(cutoffMs);
     await client.query('DELETE FROM session_codes WHERE session_id=$1', [id]);
     await client.query('INSERT INTO session_codes (session_id, code_hash, expires_at) VALUES ($1,$2,$3)', [id, hash, expiresAt]);
     await client.query('COMMIT');
-    return { code: formatCheckInCode(code), expires_at: expiresAt.toISOString() };
+    return { code: formatCheckInCode(code), expires_at: expiresAt.toISOString(), expired: false };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -293,11 +403,10 @@ async function rotateQr(user, id) {
     'SELECT status, start_time <= NOW() AS has_started, end_time > NOW() AS is_before_end FROM attendance_sessions WHERE id=$1', [id]
   );
   if (active.rows[0]?.status !== 'open') fail('Open the session before generating a QR code');
-  if (!active.rows[0].has_started) fail('This session has not started yet. Wait until its start time before generating a QR code.', 409);
   if (!active.rows[0].is_before_end) {
     fail('This session has ended. Close it and start a new session before generating a QR code.', 409);
   }
-  const nonce = crypto.randomBytes(24).toString('base64url');
+  const nonce = crypto.randomBytes(8).toString('base64url');
   const expiresAt = new Date(Date.now() + 60_000);
   const token = jwt.sign({ purpose: 'session-qr', session_id: Number(id), nonce }, requireSecret(), {
     expiresIn: '60s', issuer: 'attendance-tracker-api', audience: 'attendance-tracker-client'
@@ -385,7 +494,6 @@ async function storeCheckin(sessionId, studentId, method, userId, location = {},
      FROM attendance_sessions WHERE id=$1`, [sessionId]);
   const session = result.rows[0];
   if (!session || session.status !== 'open') fail('This attendance session is not open', 409);
-  if (!session.has_started) fail('Attendance cannot be recorded before the session start time.', 409, 'SESSION_NOT_STARTED');
   const requiredMethod = method === 'face_manual_confirm' ? 'face' : method;
   if (!session.methods_enabled.includes(requiredMethod)) fail('This attendance method is disabled for the session', 403);
   if (!(await enrolled(studentId, session.class_id))) fail('This student is not enrolled in this class', 403);
@@ -426,7 +534,6 @@ async function confirmFaceAttendance(user, sessionId, studentId) {
   );
   const current = sessionState.rows[0];
   if (!current || current.status !== 'open') fail('This attendance session is not open', 409);
-  if (!current.is_after_start) fail('Attendance cannot be marked before the session start time', 409);
   if (!current.methods_enabled.includes('face')) fail('Face attendance is disabled for this session', 403);
   const result = await storeCheckin(numericSessionId, numericStudentId, 'face_manual_confirm', user.id, {},
     { source: 'teacher_face_manual_confirm' }, true);
@@ -543,7 +650,6 @@ async function updateAttendance(user, id, input) {
   if (user.role === 'student' || (user.role === 'teacher' && (!record.class_id || !(await classService.canManageClass(user, record.class_id))))) fail('You do not have permission to edit this attendance record', 403);
   const status = statusFromCode[input.status] || input.status;
   if (!Object.values(statusFromCode).includes(status)) fail('Attendance status is invalid');
-  if (record.session_id && !input.reason?.trim()) fail('An edit reason is required');
   const updated = await pool.query(
     `UPDATE attendance SET status=$1, note=$2, edited_reason=$3, updated_by=$4
      WHERE id=$5 RETURNING id, student_id, attendance_date, status, note, created_at`,
@@ -554,6 +660,7 @@ async function updateAttendance(user, id, input) {
 }
 
 module.exports = {
+  autoAdvanceExpiredSessions,
   listSessions, getSession, getRoster, createSession, updateSession, startSession, closeSession, generateCode, rotateQr,
   storeCheckin, checkInWithCode, checkInWithQr, issueStudentQr, checkInStudentQr, saveManualAttendance, updateAttendance, confirmFaceAttendance,
   studentForUser, statusFromCode, codeFromStatus, normalizeCheckInCode, makeCheckInCode

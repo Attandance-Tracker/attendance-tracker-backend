@@ -5,11 +5,11 @@ exports.list = asyncHandler(async (req, res) => {
   const result = await studentService.listStudents({
     search: req.query.search, classId: req.query.class_id, membership: req.query.membership, isActive: req.query.is_active,
     page: Number(req.query.page || 1), limit: Number(req.query.limit || 100),
-    excludeStaff: req.query.exclude_staff === 'true',
     userId: req.user.role === 'student' ? req.user.id : null,
     teacherId: req.user.role === 'teacher' ? req.user.id : null
   });
-  return res.json({ ...result, students: result.items });
+  const { items, ...pagination } = result;
+  return res.json({ ...pagination, students: items });
 });
 
 exports.get = asyncHandler(async (req, res) => {

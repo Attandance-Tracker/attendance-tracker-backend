@@ -13,6 +13,11 @@ function requestPath(route) {
 function requiredRole(route) {
   const { method, path } = route;
   if (path.startsWith('/api/users') || path.startsWith('/api/settings') || path.startsWith('/api/audit-logs') || path.startsWith('/api/dashboard')) return 'admin';
+  if (path.startsWith('/api/teachers')) {
+    if (path.endsWith('/me')) return 'teacher';
+    if (path === '/api/teachers') return 'admin';
+    return 'staff';
+  }
   if (path.startsWith('/api/enrollments')) return 'staff';
   if (path.startsWith('/api/classes')) {
     if (method === 'GET' && !path.endsWith('/students')) return null;
@@ -56,6 +61,7 @@ function requiredRole(route) {
 function disallowedRole(required) {
   if (required === 'admin') return 'student';
   if (required === 'student') return 'teacher';
+  if (required === 'teacher') return 'student';
   if (required === 'staff') return 'student';
   if (required === 'student_admin') return 'teacher';
   return null;

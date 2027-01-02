@@ -1,6 +1,6 @@
 'use strict';
 
-require('dotenv').config({ path: require('node:path').join(__dirname, '..', '.env.test') });
+require('dotenv').config({ path: require('node:path').join(__dirname, '..', '.env') });
 const app = require('../src/app');
 
 function nameOf(handler) {

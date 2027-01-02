@@ -13,6 +13,7 @@ function validate(req, res, next) {
 router.use(authenticate, authorize('admin', 'teacher', 'student'));
 router.get('/', query('page').optional().isInt({ min: 1 }), query('limit').optional().isInt({ min: 1, max: 100 }), validate, notificationController.list);
 router.patch('/read-all', notificationController.readAll);
+router.delete('/', notificationController.removeAll);
 router.patch('/:id/read', param('id').isInt({ min: 1 }), validate, notificationController.read);
 router.delete('/:id', param('id').isInt({ min: 1 }), validate, notificationController.remove);
 
